@@ -1,0 +1,1259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cross-selling Analysis | DADS 4002</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --navy:    #1B2B5A;
+      --blue:    #3B82F6;
+      --cyan:    #0EA5E9;
+      --indigo:  #4F46E5;
+      --bg:      #F4F7FF;
+      --card:    #E8F0FE;
+      --white:   #FFFFFF;
+      --text:    #1E3A5F;
+      --muted:   #64748B;
+      --border:  #BFDBFE;
+      --alert:   #DC2626;
+      --success: #0F766E;
+      --grid:    rgba(59,130,246,.03);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'JetBrains Mono', monospace;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      font-size: .9rem;
+    }
+
+    /* ── subtle dot grid ── */
+    body::after {
+      content: '';
+      position: fixed; inset: 0;
+      background-image: radial-gradient(var(--grid) 1.5px, transparent 1.5px);
+      background-size: 28px 28px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Header — dark hero ── */
+    header {
+      position: relative;
+      background: linear-gradient(180deg, #050D20 0%, #0F172A 50%, #1B2B5A 100%);
+      color: #fff;
+      padding: 3.5rem 2rem 3rem;
+      text-align: center;
+      overflow: hidden;
+      z-index: 1;
+    }
+    header::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: radial-gradient(ellipse 60% 50% at 50% 0%, rgba(59,130,246,.18), transparent);
+    }
+    .header-tag {
+      font-size: .65rem;
+      color: var(--cyan);
+      letter-spacing: 3px;
+      margin-bottom: .5rem;
+      opacity: .9;
+      position: relative;
+    }
+    header h1 {
+      font-size: clamp(1.4rem, 3vw, 2rem);
+      font-weight: 700;
+      letter-spacing: -.5px;
+      color: #E8F0FF;
+      text-shadow: 0 0 30px rgba(59,130,246,.55), 0 0 60px rgba(59,130,246,.2);
+      position: relative;
+    }
+    header h1 span { color: var(--cyan); }
+    header .sub { font-size: .85rem; opacity: .7; margin-top: .4rem; position: relative; }
+    .chip {
+      display: inline-block;
+      background: rgba(255,255,255,.12);
+      border: 1px solid rgba(255,255,255,.2);
+      padding: .25rem 1rem;
+      border-radius: 20px;
+      font-size: .78rem;
+      margin-top: .7rem;
+      position: relative;
+    }
+    .blink { animation: blink 1.2s step-end infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    /* ── Status bar — dark ── */
+    .statusbar {
+      background: #080D1E;
+      border-bottom: 1px solid #1A2540;
+      padding: .5rem 2rem;
+      display: flex;
+      gap: 2rem;
+      overflow-x: auto;
+      position: relative;
+      z-index: 1;
+    }
+    .stat-pill {
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      white-space: nowrap;
+      font-size: .72rem;
+      color: #2D4A7A;
+    }
+    .stat-pill .dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 6px var(--cyan);
+      animation: pulse 2s ease-in-out infinite;
+    }
+    .stat-pill .dot.blue   { background: var(--blue);   box-shadow: 0 0 6px var(--blue); }
+    .stat-pill .dot.indigo { background: var(--indigo); box-shadow: 0 0 6px var(--indigo); }
+    .stat-pill strong { color: #93C5FD; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+    /* ── Nav — light ── */
+    nav {
+      background: #FFFFFF;
+      border-bottom: 2px solid var(--border);
+      position: sticky; top: 0; z-index: 200;
+      overflow-x: auto; white-space: nowrap;
+      box-shadow: 0 2px 8px rgba(59,130,246,.06);
+    }
+    nav a {
+      display: inline-block;
+      color: var(--muted);
+      text-decoration: none;
+      padding: .65rem 1rem;
+      font-size: .78rem;
+      border-bottom: 2px solid transparent;
+      transition: all .15s;
+    }
+    nav a:hover { color: var(--blue); border-bottom-color: var(--blue); }
+    nav .sep { display: inline-block; color: var(--border); padding: .65rem .2rem; font-size: .78rem; }
+
+    /* ── Main ── */
+    main { max-width: 1160px; margin: 0 auto; padding: 2rem 1.5rem 3rem; position: relative; z-index: 1; }
+
+    /* ── Top metrics row ── */
+    .metrics-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.75rem;
+    }
+    .metric {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem 1.2rem;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 1px 4px rgba(59,130,246,.07);
+    }
+    .metric::after {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 2px;
+      background: var(--blue);
+      opacity: .45;
+    }
+    .metric.cyan-m::after   { background: var(--cyan); }
+    .metric.indigo-m::after { background: var(--indigo); }
+    .metric .m-val { font-size: 1.6rem; font-weight: 700; color: var(--blue); line-height: 1.1; }
+    .metric.cyan-m   .m-val { color: var(--cyan); }
+    .metric.indigo-m .m-val { color: var(--indigo); }
+    .metric .m-lbl { font-size: .67rem; color: var(--muted); margin-top: .3rem; letter-spacing: .5px; }
+    .metric .m-sub { font-size: .72rem; color: var(--text); margin-top: .2rem; }
+
+    /* ── Module banner ── */
+    .module-banner {
+      background: linear-gradient(90deg, var(--navy), #263580);
+      color: #fff;
+      border-radius: 10px;
+      padding: 1.1rem 1.5rem;
+      margin: 2.5rem 0 1.25rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+    .module-banner .num {
+      background: var(--blue);
+      color: #fff;
+      font-weight: 700;
+      font-size: .72rem;
+      padding: .3rem .65rem;
+      border-radius: 6px;
+      letter-spacing: .5px;
+      white-space: nowrap;
+    }
+    .module-banner h2 { font-size: 1.05rem; font-weight: 600; }
+    .module-banner p  { font-size: .8rem; opacity: .8; margin-top: .15rem; }
+
+    /* ── Section card ── */
+    .card {
+      background: var(--white);
+      border-radius: 12px;
+      padding: 1.75rem 2rem;
+      margin-bottom: 1.25rem;
+      box-shadow: 0 2px 12px rgba(27,43,90,.07);
+      border-left: 4px solid var(--blue);
+      position: relative;
+      overflow: hidden;
+    }
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--blue), transparent);
+      opacity: .3;
+    }
+    .card.cyan   { border-left-color: var(--cyan); }
+    .card.cyan::before   { background: linear-gradient(90deg, transparent, var(--cyan), transparent); }
+    .card.indigo { border-left-color: var(--indigo); }
+    .card.indigo::before { background: linear-gradient(90deg, transparent, var(--indigo), transparent); }
+
+    .card-title {
+      display: flex;
+      align-items: center;
+      gap: .6rem;
+      margin-bottom: 1.25rem;
+    }
+    .card-title::before { content: '//'; color: var(--blue); font-weight: 700; font-size: .85rem; }
+    .card.cyan   .card-title::before { color: var(--cyan); }
+    .card.indigo .card-title::before { color: var(--indigo); }
+    .lbl {
+      background: var(--navy);
+      color: #fff;
+      font-size: .7rem;
+      font-weight: 700;
+      padding: .22rem .6rem;
+      border-radius: 4px;
+      letter-spacing: .5px;
+    }
+    .lbl.blue   { background: var(--blue); }
+    .lbl.cyan   { background: var(--cyan); }
+    .lbl.indigo { background: var(--indigo); }
+    .card-title h3 { font-size: 1.05rem; color: var(--navy); font-weight: 600; }
+
+    /* ── Pre-processing box ── */
+    .preproc {
+      background: var(--white);
+      border-radius: 12px;
+      padding: 1.5rem 2rem;
+      margin-bottom: 1.25rem;
+      border: 1px solid var(--border);
+      box-shadow: 0 1px 6px rgba(59,130,246,.05);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.25rem;
+    }
+    @media (max-width: 620px) { .preproc { grid-template-columns: 1fr; } }
+    .preproc-item { display: flex; gap: .85rem; align-items: flex-start; }
+    .preproc-icon {
+      background: var(--card);
+      color: var(--blue);
+      font-size: 1.2rem;
+      padding: .5rem .6rem;
+      border-radius: 8px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+    .preproc-item h4 { font-size: .85rem; font-weight: 600; color: var(--navy); margin-bottom: .2rem; }
+    .preproc-item p  { font-size: .8rem; color: var(--muted); }
+
+    /* ── Alert banner ── */
+    .alert-banner {
+      background: #FEF2F2;
+      border: 1.5px solid #FECACA;
+      border-left: 5px solid var(--alert);
+      border-radius: 8px;
+      padding: 1rem 1.25rem;
+      margin: 1.25rem 0;
+      font-size: .88rem;
+    }
+    .alert-banner .alert-head {
+      color: var(--alert);
+      font-weight: 700;
+      font-size: .85rem;
+      margin-bottom: .3rem;
+    }
+
+    /* ── Tables ── */
+    .tbl-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: .83rem; }
+    th {
+      background: var(--card);
+      color: var(--navy);
+      font-weight: 600;
+      padding: .6rem 1rem;
+      text-align: left;
+      border-bottom: 2px solid var(--border);
+    }
+    td { padding: .5rem 1rem; border-bottom: 1px solid #DBEAFE; }
+    tr:hover td { background: #F0F6FF; }
+    .r { text-align: right; }
+
+    /* ── Progress bars ── */
+    .bar { height: 7px; background: #BFDBFE; border-radius: 4px; overflow: hidden; margin-top: 4px; }
+    .bar-fill { height: 100%; border-radius: 4px; }
+    .bar-fill.navy { background: linear-gradient(90deg, var(--navy), var(--blue)); }
+    .bar-fill.cyan  { background: linear-gradient(90deg, var(--cyan), #38BDF8); }
+
+    /* ── Stat cards ── */
+    .stat-row { display: flex; gap: 1rem; margin: 1.25rem 0; flex-wrap: wrap; }
+    .stat {
+      flex: 1; min-width: 130px;
+      background: var(--card);
+      border-radius: 10px;
+      padding: 1rem 1.2rem;
+      text-align: center;
+    }
+    .stat.alert-stat { background: #FEF2F2; }
+    .stat .val { font-size: 1.85rem; font-weight: 700; }
+    .stat .val.blue  { color: var(--blue); }
+    .stat .val.navy  { color: var(--navy); }
+    .stat .val.alert { color: var(--alert); }
+    .stat .val.cyan  { color: var(--cyan); }
+    .stat .desc { font-size: .75rem; color: var(--muted); margin-top: .2rem; }
+
+    /* ── Insight box — dark terminal ── */
+    .insight {
+      background: #080D1E;
+      border: 1px solid #1A2540;
+      border-radius: 8px;
+      padding: 1rem 1.25rem;
+      margin-top: 1.25rem;
+      font-size: .85rem;
+      color: #4A7AB5;
+      position: relative;
+    }
+    .insight::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+    }
+    .insight strong { color: #93C5FD; }
+
+    /* ── Decision tree ── */
+    .branch-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      margin-top: 1.25rem;
+    }
+    @media (max-width: 640px) { .branch-grid { grid-template-columns: 1fr; } }
+    .branch { border-radius: 10px; padding: 1.25rem; }
+    .branch.bypass { background: #F1F5F9; border: 1.5px solid #94A3B8; }
+    .branch.target { background: #EFF6FF; border: 1.5px solid var(--blue); }
+    .branch-tag {
+      display: inline-block;
+      font-size: .7rem; font-weight: 700;
+      padding: .2rem .6rem;
+      border-radius: 4px;
+      margin-bottom: .6rem;
+      letter-spacing: .5px;
+    }
+    .bypass .branch-tag { background: #94A3B8; color: #fff; }
+    .target .branch-tag { background: var(--blue); color: #fff; }
+    .branch h4 { font-size: .88rem; font-weight: 700; color: var(--navy); margin-bottom: .4rem; }
+    .branch p  { font-size: .8rem; color: var(--muted); }
+    .branch ul { list-style: none; font-size: .8rem; color: var(--muted); margin-top: .5rem; }
+    .branch ul li::before { content: "→ "; color: var(--blue); font-weight: 700; }
+
+    /* ── Action plan — dark terminal ── */
+    .action-plan {
+      background: #080D1E;
+      border: 1px solid #1A2540;
+      border-radius: 12px;
+      padding: 1.5rem 1.75rem;
+      margin: 1.5rem 0;
+      position: relative;
+    }
+    .action-plan::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--blue), transparent);
+    }
+    .action-plan.cyan-ap::before { background: linear-gradient(90deg, transparent, var(--cyan), transparent); }
+    .action-plan .ap-head { display: flex; align-items: center; gap: .75rem; margin-bottom: 1rem; }
+    .ap-icon {
+      background: var(--blue);
+      color: #fff;
+      font-size: 1.1rem;
+      width: 2.4rem; height: 2.4rem;
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .action-plan h3 { font-size: 1rem; font-weight: 700; color: #93C5FD; }
+    .action-plan .ap-sub { font-size: .8rem; color: #2D4A7A; margin-top: .1rem; }
+    .action-plan p { font-size: .85rem; color: #4A7AB5; margin-top: .5rem; }
+
+    .duo-promo {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 1.5rem;
+      flex-wrap: wrap;
+      margin: 1.25rem 0;
+      padding: 1.25rem;
+      background: #0D1428;
+      border-radius: 10px;
+      border: 1px dashed #1A2540;
+    }
+    .duo-item { text-align: center; padding: .75rem 1.2rem; border-radius: 8px; min-width: 120px; }
+    .duo-item.any-drink { background: #1A2A4A; color: #93C5FD; }
+    .duo-item.target-bakery { background: var(--navy); color: #fff; }
+    .duo-plus { font-size: 1.8rem; font-weight: 300; color: var(--blue); }
+    .duo-arrow { font-size: 1.5rem; color: var(--blue); }
+    .duo-result { background: var(--blue); color: #fff; border-radius: 8px; padding: .75rem 1.2rem; text-align: center; }
+    .duo-item strong, .duo-result strong { display: block; font-size: .85rem; font-weight: 700; }
+    .duo-item span, .duo-result span { font-size: .75rem; opacity: .8; }
+
+    /* ── Golden pair ── */
+    .golden-pair {
+      display: flex;
+      align-items: center;
+      gap: 1.25rem;
+      flex-wrap: wrap;
+      background: #0A1020;
+      border: 2px solid var(--cyan);
+      border-radius: 12px;
+      padding: 1.25rem 1.5rem;
+      margin: 1.25rem 0;
+    }
+    .gp-item { flex: 1; min-width: 150px; text-align: center; }
+    .gp-item .name { font-weight: 700; color: #93C5FD; font-size: .9rem; }
+    .gp-item .role { font-size: .75rem; color: #2D4A7A; margin-top: .2rem; }
+    .gp-connector { text-align: center; flex-shrink: 0; }
+    .gp-connector .lift-num {
+      font-size: 2.5rem; font-weight: 700;
+      color: var(--cyan);
+      line-height: 1;
+      text-shadow: 0 0 20px rgba(14,165,233,.4);
+    }
+    .gp-connector .lift-lbl { font-size: .7rem; color: #2D4A7A; }
+
+    /* ── Flavor cards ── */
+    .flavor-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+      margin-top: 1.25rem;
+    }
+    .fcard { border-radius: 12px; padding: 1.25rem 1rem; text-align: center; }
+    .fcard h4 { font-size: .82rem; font-weight: 700; margin-bottom: .5rem; color: var(--navy); }
+    .fcard .pct { font-size: 2rem; font-weight: 700; color: var(--navy); }
+    .fcard ul { list-style: none; font-size: .78rem; color: var(--text); margin-top: .5rem; text-align: left; }
+    .fcard ul li::before { content: "• "; color: var(--blue); }
+    .fcard.highlight-card { border: 2px solid var(--cyan); }
+
+    /* ── Trio upsell ── */
+    .trio-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      margin-top: 1.25rem;
+    }
+    @media (max-width: 600px) { .trio-grid { grid-template-columns: 1fr; } }
+    .trio-card {
+      background: #0D1428;
+      border-radius: 12px;
+      padding: 1.25rem;
+      border: 1.5px solid #1A2540;
+    }
+    .trio-card.featured { border-color: var(--cyan); background: #081420; }
+    .trio-card h4 { font-size: .88rem; font-weight: 700; color: #93C5FD; margin-bottom: .4rem; }
+    .trio-card .flavor-target { font-size: .78rem; color: var(--cyan); font-weight: 600; margin-bottom: .5rem; }
+    .trio-card p { font-size: .8rem; color: #4A7AB5; }
+
+    /* ── Chart containers ── */
+    .chart-wrap { position: relative; margin-top: 1.5rem; }
+    .chart-2col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+      margin-top: 1.5rem;
+    }
+    @media (max-width: 680px) { .chart-2col { grid-template-columns: 1fr; } }
+    .chart-label { font-size: .75rem; font-weight: 600; letter-spacing: 1px; color: var(--muted); margin-bottom: .5rem; }
+
+    /* ── Lift colouring ── */
+    .lift-hi  { color: #DC2626; font-weight: 700; }
+    .lift-med { color: var(--blue); font-weight: 600; }
+    .lift-lo  { color: var(--success); }
+
+    /* ── Note ── */
+    .note { font-size: .75rem; color: var(--muted); margin-top: .75rem; font-style: italic; }
+
+    /* ── Footer ── */
+    footer {
+      text-align: center;
+      padding: 2rem;
+      font-size: .78rem;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      position: relative;
+      z-index: 1;
+    }
+    footer a { color: var(--blue); text-decoration: none; }
+
+    /* ── responsive ── */
+    @media (max-width: 600px) {
+      header { padding: 2rem 1rem 1.75rem; }
+      main   { padding: 1.25rem 1rem 2rem; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════════════════════
+     HEADER
+═════════════════════════════════════════════════════════ -->
+<header>
+  <div class="header-tag">[ DADS 4002 · GROUP PROJECT · INSIGHT MODULE ]</div>
+  <h1><span>Cross-selling</span> Analysis<span class="blink">_</span></h1>
+  <p class="sub">DADS 4002 · Group Project · Insight 3</p>
+  <span class="chip">Coffee Shop Transaction Data · MySQL + Python</span>
+</header>
+
+<!-- ════════════════════════════════════════════════════════
+     NAV
+═════════════════════════════════════════════════════════ -->
+<nav>
+  <a href="#preproc">Pre-processing</a>
+  <span class="sep">|</span>
+  <a href="#mod1">MODULE 1</a>
+  <a href="#basket">A · Basket Size</a>
+  <span class="sep">|</span>
+  <a href="#mod2">MODULE 2</a>
+  <a href="#drinks">B · Drink Solo</a>
+  <a href="#bakery">C · Bakery Solo</a>
+  <a href="#duo-action">Action Plan · Duo</a>
+  <span class="sep">|</span>
+  <a href="#mod3">MODULE 3</a>
+  <a href="#golden-pair">D · Golden Pair</a>
+  <a href="#flavor">I+J · Flavor Clusters</a>
+  <a href="#trio-action">Action Plan · Trio</a>
+</nav>
+
+<div class="statusbar">
+  <div class="stat-pill"><span class="dot"></span> SYSTEM <strong>ONLINE</strong></div>
+  <div class="stat-pill"><span class="dot blue"></span> SOLO BASKET RATE <strong>75.24%</strong></div>
+  <div class="stat-pill"><span class="dot indigo"></span> GOLDEN PAIR LIFT <strong>15.82×</strong></div>
+  <div class="stat-pill"><span class="dot"></span> DRINK CR5 <strong>39% · CV 37%</strong></div>
+  <div class="stat-pill"><span class="dot blue"></span> BAKERY CR3 <strong>66% · CV 153.53%</strong></div>
+  <div class="stat-pill"><span class="dot indigo"></span> MODULES <strong>3 ACTIVE</strong></div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════
+     MAIN
+═════════════════════════════════════════════════════════ -->
+<main>
+
+<div class="metrics-row" style="margin-top:1.5rem">
+  <div class="metric"><div class="m-val">75.24%</div><div class="m-lbl">SOLO BASKET RATE</div><div class="m-sub">Primary cross-sell opportunity</div></div>
+  <div class="metric cyan-m"><div class="m-val">15.82×</div><div class="m-lbl">GOLDEN PAIR LIFT</div><div class="m-sub">Ginger Scone + Ouro shot</div></div>
+  <div class="metric"><div class="m-val">66%</div><div class="m-lbl">BAKERY CR3</div><div class="m-sub">Hero-led · CV 153.53%</div></div>
+  <div class="metric indigo-m"><div class="m-val">39%</div><div class="m-lbl">DRINK CR5</div><div class="m-sub">Fragmented · CV 37%</div></div>
+</div>
+
+<!-- ── Pre-processing ─────────────────────────────────── -->
+<div id="preproc" style="margin-top:1rem">
+  <div style="display:flex;align-items:center;gap:.6rem;margin-bottom:.85rem">
+    <span style="font-size:.7rem;font-weight:700;color:var(--muted);letter-spacing:.8px">DATA PRE-PROCESSING &amp; NORMALIZATION</span>
+    <span style="flex:1;height:1px;background:var(--border)"></span>
+  </div>
+  <div class="preproc">
+    <div class="preproc-item">
+      <div class="preproc-icon">✂</div>
+      <div>
+        <h4>Product Name Standardization</h4>
+        <p>Removed size descriptors ("Lg", "Rg", "Sm") from <code>product_detail</code> to prevent data splitting. Ensures analysis reflects the <em>true popularity of the product core</em>, not package variants.</p>
+      </div>
+    </div>
+    <div class="preproc-item">
+      <div class="preproc-icon">🧺</div>
+      <div>
+        <h4>Basket Identification</h4>
+        <p>Applied <code>GROUP BY</code> on transaction date, time &amp; store ID. Transactions at the same store at the exact same time are consolidated into a <em>Unique Basket</em> for precise market basket analysis.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════
+     MODULE 1
+═════════════════════════════════════════════════════════ -->
+<div id="mod1" class="module-banner">
+  <div>
+    <span class="num">MODULE 1</span>
+  </div>
+  <div>
+    <h2>Global Basket Behavior</h2>
+    <p>Understanding how customers shop — before targeting who and what to pair.</p>
+  </div>
+</div>
+
+<!-- ── A) Basket Size ─────────────────────────────────── -->
+<div id="basket" class="card">
+  <div class="card-title">
+    <span class="lbl">A</span>
+    <h3>Basket Size Distribution Analysis</h3>
+  </div>
+
+  <div class="alert-banner">
+    <div class="alert-head">⚠ SYSTEM ALERT — CRITICAL FINDING</div>
+    A critical <strong>75.24%</strong> of all baskets consist of only ONE item. High customer traffic but extremely low inter-product attraction detected.
+  </div>
+
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Items per Basket</th><th class="r">Count</th><th class="r">Percentage</th><th style="width:36%">Distribution</th></tr></thead>
+      <tbody>
+        <tr><td><strong>1 (solo)</strong></td><td class="r">23,228</td><td class="r"><strong>75.24%</strong></td><td><div class="bar"><div class="bar-fill navy" style="width:75.24%"></div></div></td></tr>
+        <tr><td>2</td><td class="r">5,879</td><td class="r">19.03%</td><td><div class="bar"><div class="bar-fill cyan" style="width:19.03%"></div></div></td></tr>
+        <tr><td>3</td><td class="r">1,436</td><td class="r">4.65%</td><td><div class="bar"><div class="bar-fill cyan" style="width:4.65%"></div></div></td></tr>
+        <tr><td>4+</td><td class="r">247</td><td class="r">1.08%</td><td><div class="bar"><div class="bar-fill cyan" style="width:1.08%"></div></div></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="stat-row">
+    <div class="stat alert-stat">
+      <div class="val alert">75.24%</div>
+      <div class="desc">Solo baskets<br>(1 item only)</div>
+    </div>
+    <div class="stat">
+      <div class="val blue">19.03%</div>
+      <div class="desc">Duo baskets<br>(2 items)</div>
+    </div>
+    <div class="stat">
+      <div class="val navy">5.73%</div>
+      <div class="desc">3+ item baskets<br>(cross-sell success)</div>
+    </div>
+  </div>
+
+  <div class="chart-wrap"><canvas id="chartBasket" height="110"></canvas></div>
+
+  <div class="insight">
+    <strong>Strategic Decision:</strong> The primary objective is locked — <strong>Shift customers from 1 item → 2 items</strong>. Driving even a fraction of solo buyers to add one item generates exponential revenue growth without increasing customer acquisition cost.
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════
+     MODULE 2
+═════════════════════════════════════════════════════════ -->
+<div id="mod2" class="module-banner">
+  <div>
+    <span class="num">MODULE 2</span>
+  </div>
+  <div>
+    <h2>Solo Performance &amp; Underdog Pairing</h2>
+    <p>Diagnosing market structure to identify which items to promote — and how.</p>
+  </div>
+</div>
+
+<!-- ── B) Drink Solo ──────────────────────────────────── -->
+<div id="drinks" class="card cyan">
+  <div class="card-title">
+    <span class="lbl cyan">B</span>
+    <h3>Drink Solo Segment — Coffee / Tea / Drinking Chocolate</h3>
+  </div>
+
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Drink Name</th><th class="r">Solo Sales</th><th class="r">Market Share %</th><th style="width:30%">Share</th></tr></thead>
+      <tbody id="drinkBody"></tbody>
+    </table>
+  </div>
+
+  <div class="stat-row">
+    <div class="stat">
+      <div class="val blue">39%</div>
+      <div class="desc">CR5<br>Top 5 drinks combined</div>
+    </div>
+    <div class="stat">
+      <div class="val cyan">37%</div>
+      <div class="desc">CV<br>Coefficient of Variation</div>
+    </div>
+    <div class="stat">
+      <div class="val navy">~7–8%</div>
+      <div class="desc">each top-5 drink's<br>solo share</div>
+    </div>
+  </div>
+
+  <div class="chart-wrap"><canvas id="chartDrinkSolo" height="160"></canvas></div>
+
+  <div class="insight">
+    <strong>Strategic Decision:</strong> DO NOT select any specific hero drink for exclusive bundling. CR5 = 39% and CV = 37% signal a <em>fragmented, evenly distributed</em> market — no single monopoly product. Forcing exclusivity risks market cannibalization and unnecessary deadstock.
+  </div>
+</div>
+
+<!-- ── C) Bakery Solo ─────────────────────────────────── -->
+<div id="bakery" class="card">
+  <div class="card-title">
+    <span class="lbl">C</span>
+    <h3>Bakery Solo Segment — Top 11</h3>
+  </div>
+
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Bakery Item</th><th class="r">Solo Sales</th><th class="r">Solo Share %</th><th style="width:30%">Share</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Chocolate Croissant</strong></td><td class="r">1,084</td><td class="r"><strong>53.06%</strong></td><td><div class="bar"><div class="bar-fill navy" style="width:100%"></div></div></td></tr>
+        <tr><td>Hazelnut Biscotti</td>     <td class="r">142</td><td class="r">6.95%</td><td><div class="bar"><div class="bar-fill cyan" style="width:13.1%"></div></div></td></tr>
+        <tr><td>Cranberry Scone</td>       <td class="r">124</td><td class="r">6.07%</td><td><div class="bar"><div class="bar-fill cyan" style="width:11.4%"></div></div></td></tr>
+        <tr><td>Jumbo Savory Scone</td>    <td class="r">123</td><td class="r">5.99%</td><td><div class="bar"><div class="bar-fill cyan" style="width:11.3%"></div></div></td></tr>
+        <tr><td>Almond Croissant</td>      <td class="r">108</td><td class="r">5.26%</td><td><div class="bar"><div class="bar-fill cyan" style="width:9.9%"></div></div></td></tr>
+        <tr><td>Oatmeal Scone</td>         <td class="r">51</td><td class="r">2.49%</td><td><div class="bar"><div class="bar-fill cyan" style="width:4.7%"></div></div></td></tr>
+        <tr><td>Chocolate Chip Biscotti</td><td class="r">49</td><td class="r">2.39%</td><td><div class="bar"><div class="bar-fill cyan" style="width:4.5%"></div></div></td></tr>
+        <tr><td>Scottish Cream Scone</td>  <td class="r">43</td><td class="r">2.10%</td><td><div class="bar"><div class="bar-fill cyan" style="width:4.0%"></div></div></td></tr>
+        <tr><td>Ginger Biscotti</td>       <td class="r">38</td><td class="r">1.86%</td><td><div class="bar"><div class="bar-fill cyan" style="width:3.5%"></div></div></td></tr>
+        <tr><td style="color:var(--blue);font-weight:600">Ginger Scone ★</td><td class="r">56</td><td class="r">2.74%</td><td><div class="bar"><div class="bar-fill cyan" style="width:5.2%"></div></div></td></tr>
+        <tr><td>Others</td>               <td class="r">226</td><td class="r">11.09%</td><td><div class="bar"><div class="bar-fill cyan" style="width:20.9%"></div></div></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="stat-row">
+    <div class="stat">
+      <div class="val navy">66%</div>
+      <div class="desc">CR3<br>Top 3 bakery items</div>
+    </div>
+    <div class="stat alert-stat">
+      <div class="val alert">153.53%</div>
+      <div class="desc">CV<br>Extreme concentration</div>
+    </div>
+    <div class="stat">
+      <div class="val blue">53.06%</div>
+      <div class="desc">Chocolate Croissant<br>dominates solo sales</div>
+    </div>
+  </div>
+
+  <div class="chart-2col">
+    <div>
+      <p class="chart-label">Market Concentration (CR3 = 66%)</p>
+      <canvas id="chartBakeryConc"></canvas>
+    </div>
+    <div>
+      <p class="chart-label">Drink vs. Bakery — Risk vs. Performance</p>
+      <canvas id="chartScatter"></canvas>
+    </div>
+  </div>
+
+  <div class="insight">
+    <strong>Finding:</strong> Severe market inequality. CV = 153.53% confirms hero-led concentration. Only 3 items control two-thirds of bakery revenue. Low-performers like Ginger Scone (2.74%) and Ginger Biscotti (1.86%) have no organic breathing room — requiring strategic intervention.
+  </div>
+
+  <!-- ── Two-Branch Decision ── -->
+  <div style="margin-top:1.5rem">
+    <p style="font-size:.82rem;font-weight:700;color:var(--navy);margin-bottom:.75rem">STRATEGIC DECISION — TWO-TIER BRANCHING</p>
+    <div class="branch-grid">
+      <div class="branch bypass">
+        <span class="branch-tag">BRANCH 1 · BYPASS</span>
+        <h4>Low-Performer WITH an Existing "Soulmate"</h4>
+        <p><strong>Ginger Scone</strong> — Lift: 15.82 · ~31% reciprocal Attach Rate with Ouro Brasileiro shot.</p>
+        <ul>
+          <li>Bypass generic discount bundles — would devalue a premium organic pairing</li>
+          <li>Save for high-margin upselling in Module 3</li>
+        </ul>
+      </div>
+      <div class="branch target">
+        <span class="branch-tag">BRANCH 2 · TARGET</span>
+        <h4>Low-Performers WITHOUT a Partner</h4>
+        <p><strong>Ginger Biscotti</strong> and <strong>Oatmeal Scone</strong> — critically low sales, zero significant association metrics.</p>
+        <ul>
+          <li>Design "Any Coffee + [Target Bakery] Discount 5%"</li>
+          <li>Leverage diverse coffee traffic to clear inventory</li>
+          <li>Lift these "partnerless underdogs" into duo baskets</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Action Plan: Duo Bundle ────────────────────────── -->
+<div id="duo-action" class="action-plan">
+  <div class="ap-head">
+    <div class="ap-icon">🎯</div>
+    <div>
+      <h3>ACTION PLAN — Solo → Duo Bundle</h3>
+      <p class="ap-sub">MODULE 2 Output · Targeting partnerless underdog bakery items</p>
+    </div>
+  </div>
+
+  <div class="duo-promo">
+    <div class="duo-item any-drink">
+      <strong>ANY DRINK</strong>
+      <span>19 drink SKUs · high diverse traffic</span>
+    </div>
+    <div class="duo-plus">+</div>
+    <div class="duo-item target-bakery">
+      <strong>TARGET BAKERY</strong>
+      <span>Ginger Biscotti · Oatmeal Scone<br>Chocolate Chip Biscotti</span>
+    </div>
+    <div class="duo-arrow">→</div>
+    <div class="duo-result">
+      <strong>5% OFF</strong>
+      <span>Point-of-sale discount<br>paired bundle</span>
+    </div>
+  </div>
+
+  <p>Leverage the evenly distributed, high-traffic drink menu as the "anchor" to drive incremental bakery add-on purchases. Low lift items get rescued through volume — not pairing strength.</p>
+</div>
+
+<!-- Supporting evidence: MBT tables -->
+<details style="margin-bottom:1.25rem">
+  <summary style="cursor:pointer;font-size:.82rem;color:var(--blue);font-weight:600;padding:.5rem 0">
+    ▶ Supporting Data — Ginger Biscotti &amp; Chocolate Chip Biscotti Market Basket Analysis
+  </summary>
+  <div class="card" style="margin-top:.75rem;border-left-color:var(--muted)">
+    <p style="font-size:.82rem;font-weight:600;color:var(--navy);margin-bottom:.75rem">[E] Ginger Biscotti — Top 5 Pairs</p>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Pair Item</th><th class="r">Freq</th><th class="r">Support %</th><th class="r">Confidence %</th><th class="r">Lift</th></tr></thead>
+        <tbody>
+          <tr><td>Columbian Medium Roast</td><td class="r">45</td><td class="r">0.2160</td><td class="r">35.16</td><td class="r lift-med">5.22</td></tr>
+          <tr><td>Our Old Time Diner Blend</td><td class="r">42</td><td class="r">0.2016</td><td class="r">32.81</td><td class="r lift-med">4.88</td></tr>
+          <tr><td>Brazilian</td><td class="r">40</td><td class="r">0.1920</td><td class="r">31.25</td><td class="r lift-med">4.64</td></tr>
+          <tr><td>Ouro Brasileiro shot</td><td class="r">38</td><td class="r">0.1824</td><td class="r">29.69</td><td class="r lift-hi">20.46</td></tr>
+          <tr><td>Peppermint</td><td class="r">29</td><td class="r">0.1392</td><td class="r">22.66</td><td class="r lift-med">4.30</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="font-size:.82rem;font-weight:600;color:var(--navy);margin:1.25rem 0 .75rem">[F] Chocolate Chip Biscotti — Top 5 Pairs</p>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Pair Item</th><th class="r">Freq</th><th class="r">Support %</th><th class="r">Confidence %</th><th class="r">Lift</th></tr></thead>
+        <tbody>
+          <tr><td>Columbian Medium Roast</td><td class="r">47</td><td class="r">0.2256</td><td class="r">33.57</td><td class="r lift-med">4.98</td></tr>
+          <tr><td>Our Old Time Diner Blend</td><td class="r">44</td><td class="r">0.2112</td><td class="r">31.43</td><td class="r lift-med">4.67</td></tr>
+          <tr><td>Brazilian</td><td class="r">43</td><td class="r">0.2064</td><td class="r">30.71</td><td class="r lift-med">4.56</td></tr>
+          <tr><td>Ethiopia</td><td class="r">40</td><td class="r">0.1920</td><td class="r">28.57</td><td class="r lift-med">4.26</td></tr>
+          <tr><td>Morning Sunrise Chai</td><td class="r">37</td><td class="r">0.1776</td><td class="r">26.43</td><td class="r lift-med">5.65</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Lift 4–5× confirms these items pair naturally with all major coffee blends — strong case for universal duo promotion.</p>
+  </div>
+</details>
+
+<!-- ════════════════════════════════════════════════════════
+     MODULE 3
+═════════════════════════════════════════════════════════ -->
+<div id="mod3" class="module-banner" style="background:linear-gradient(90deg,#0F2B5A,#0E4A8A)">
+  <div>
+    <span class="num" style="background:var(--cyan)">MODULE 3</span>
+  </div>
+  <div>
+    <h2>Trio Add-on Upselling — The Golden Pair</h2>
+    <p>Leveraging the strongest behavioral signal in the dataset for premium, high-margin growth.</p>
+  </div>
+</div>
+
+<!-- ── D) Golden Pair ─────────────────────────────────── -->
+<div id="golden-pair" class="card indigo">
+  <div class="card-title">
+    <span class="lbl indigo">D</span>
+    <h3>Ginger Scone — Market Basket Analysis</h3>
+  </div>
+
+  <div class="golden-pair">
+    <div class="gp-item">
+      <div class="name">Ginger Scone</div>
+      <div class="role">Bakery anchor · low solo share (2.74%)</div>
+    </div>
+    <div class="gp-connector">
+      <div class="lift-num">15.82×</div>
+      <div class="lift-lbl">LIFT</div>
+    </div>
+    <div style="font-size:1.5rem;color:var(--cyan);font-weight:300">↔</div>
+    <div class="gp-item">
+      <div class="name">Ouro Brasileiro shot</div>
+      <div class="role">Specialty drink · ~31% reciprocal attach rate</div>
+    </div>
+  </div>
+
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Pair Item</th><th class="r">Freq</th><th class="r">Support %</th><th class="r">Confidence %</th><th class="r">Lift</th></tr></thead>
+      <tbody>
+        <tr style="background:#F0F9FF">
+          <td><strong>Ouro Brasileiro shot ★</strong></td><td class="r">28</td><td class="r">0.1344</td><td class="r">50.00</td><td class="r lift-hi">15.82</td>
+        </tr>
+        <tr><td>Our Old Time Diner Blend</td><td class="r">22</td><td class="r">0.1056</td><td class="r">39.29</td><td class="r lift-med">5.84</td></tr>
+        <tr><td>Columbian Medium Roast</td><td class="r">21</td><td class="r">0.1008</td><td class="r">37.50</td><td class="r lift-med">5.58</td></tr>
+        <tr><td>Brazilian</td><td class="r">18</td><td class="r">0.0864</td><td class="r">32.14</td><td class="r lift-med">4.75</td></tr>
+        <tr><td>Morning Sunrise Chai</td><td class="r">16</td><td class="r">0.0768</td><td class="r">28.57</td><td class="r lift-med">6.11</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="insight" style="background:linear-gradient(135deg,#EFF6FF,#E0F2FE);border-color:var(--cyan)">
+    <strong>Finding:</strong> Lift = 15.82 means customers who buy a Ginger Scone are <strong>15.82× more likely</strong> to also purchase an Ouro Brasileiro shot than a random customer. A confirmed "Soulmate Pairing" — do not dilute with generic discounts.
+  </div>
+
+  <!-- ── Attach rates (collapsible) ── -->
+  <details style="margin-top:1rem">
+    <summary style="cursor:pointer;font-size:.82rem;color:var(--blue);font-weight:600;padding:.5rem 0">
+      ▶ Attach Rate Detail — [G] Ginger Scone · [H] Ouro Brasileiro shot
+    </summary>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:.75rem">
+      <div>
+        <p style="font-size:.8rem;font-weight:600;color:var(--navy);margin-bottom:.5rem">[G] Ginger Scone — Top Add-ons</p>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Add-on</th><th class="r">Attach %</th></tr></thead>
+            <tbody>
+              <tr style="background:#F0F9FF"><td><strong>Ouro Brasileiro shot ★</strong></td><td class="r lift-hi"><strong>50.00%</strong></td></tr>
+              <tr><td>Diner Blend</td><td class="r">39.29%</td></tr>
+              <tr><td>Columbian</td><td class="r">37.50%</td></tr>
+              <tr><td>Brazilian</td><td class="r">32.14%</td></tr>
+              <tr><td>Sunrise Chai</td><td class="r">28.57%</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div>
+        <p style="font-size:.8rem;font-weight:600;color:var(--navy);margin-bottom:.5rem">[H] Ouro Brasileiro shot — Top Add-ons</p>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Add-on</th><th class="r">Attach %</th></tr></thead>
+            <tbody>
+              <tr style="background:#F0F9FF"><td><strong>Ginger Scone ★</strong></td><td class="r lift-hi"><strong>50.00%</strong></td></tr>
+              <tr><td>Almond Croissant</td><td class="r">32.14%</td></tr>
+              <tr><td>Hazelnut Biscotti</td><td class="r">28.57%</td></tr>
+              <tr><td>Chocolate Croissant</td><td class="r">25.00%</td></tr>
+              <tr><td>Cranberry Scone</td><td class="r">21.43%</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </details>
+</div>
+
+<!-- ── I+J) Flavor Group Clustering ──────────────────── -->
+<div id="flavor" class="card indigo">
+  <div class="card-title">
+    <span class="lbl indigo">I+J</span>
+    <h3>Flavor Group Clustering — Companion DNA</h3>
+  </div>
+  <p style="font-size:.83rem;color:var(--muted);margin-bottom:1rem">Advanced behavioral tracking of the Golden Pair customer cluster. Filtering out the core items to trace secondary flavor preferences.</p>
+
+  <p style="font-size:.83rem;font-weight:700;color:var(--navy);margin-bottom:.75rem">[I] Ginger Scone Buyers — Secondary Flavor Preferences</p>
+  <div class="flavor-grid">
+    <div class="fcard highlight-card" style="background:#E0F2FE">
+      <h4>Group 1: Bright &amp; Herbal ★</h4>
+      <div class="pct" style="color:var(--cyan)">35.43%</div>
+      <ul>
+        <li>Ethiopia</li>
+        <li>Lemon Grass</li>
+        <li>Peppermint</li>
+        <li>Serenity Green Tea</li>
+        <li>Earl Grey</li>
+        <li>Morning Sunrise Chai</li>
+        <li>Jamaican Coffee River</li>
+      </ul>
+    </div>
+    <div class="fcard" style="background:#EDE9FE">
+      <h4>Group 2: Warm &amp; Earthy</h4>
+      <div class="pct" style="color:var(--indigo)">38.12%</div>
+      <ul>
+        <li>Columbian Medium Roast</li>
+        <li>Traditional Blend Chai</li>
+        <li>Sustainably Grown Organic</li>
+        <li>Spicy Eye Opener Chai</li>
+        <li>Our Old Time Diner Blend</li>
+      </ul>
+    </div>
+    <div class="fcard" style="background:#DBEAFE">
+      <h4>Group 3: Rich &amp; Creamy</h4>
+      <div class="pct" style="color:var(--blue)">20.06%</div>
+      <ul>
+        <li>Brazilian</li>
+        <li>Cappuccino</li>
+        <li>Latte</li>
+        <li>Dark Chocolate</li>
+      </ul>
+    </div>
+    <div class="fcard" style="background:#F4F7FF">
+      <h4>Other Preferences</h4>
+      <div class="pct" style="color:var(--muted)">6.39%</div>
+      <ul><li>Remaining items</li></ul>
+    </div>
+  </div>
+
+  <p style="font-size:.83rem;font-weight:700;color:var(--navy);margin:1.75rem 0 .75rem">[J] Ouro Brasileiro shot Buyers — Secondary Flavor Preferences</p>
+  <div class="flavor-grid">
+    <div class="fcard highlight-card" style="background:#DBEAFE">
+      <h4>Group A: Nutty &amp; Rich ★</h4>
+      <div class="pct" style="color:var(--blue)">30.94%</div>
+      <ul>
+        <li>Almond Croissant</li>
+        <li>Hazelnut Biscotti</li>
+        <li>Oatmeal Scone</li>
+      </ul>
+    </div>
+    <div class="fcard" style="background:#EDE9FE">
+      <h4>Group B: Sweet &amp; Creamy</h4>
+      <div class="pct" style="color:var(--indigo)">44.62%</div>
+      <ul>
+        <li>Chocolate Croissant</li>
+        <li>Cranberry Scone</li>
+        <li>Chocolate Chip Biscotti</li>
+        <li>Scottish Cream Scone</li>
+      </ul>
+    </div>
+    <div class="fcard" style="background:#E0F2FE">
+      <h4>Group C: Savory &amp; Spiced</h4>
+      <div class="pct" style="color:var(--cyan)">17.22%</div>
+      <ul>
+        <li>Jumbo Savory Scone</li>
+        <li>Ginger Biscotti</li>
+      </ul>
+    </div>
+    <div class="fcard" style="background:#F4F7FF">
+      <h4>Other Bakery / Drink</h4>
+      <div class="pct" style="color:var(--muted)">7.22%</div>
+      <ul><li>Remaining items</li></ul>
+    </div>
+  </div>
+
+  <div class="chart-wrap"><canvas id="chartFlavor" height="150"></canvas></div>
+</div>
+
+<!-- ── Action Plan: Trio Upsell ───────────────────────── -->
+<div id="trio-action" class="action-plan" style="border-color:var(--cyan);background:linear-gradient(135deg,#EFF6FF,#E0F2FE)">
+  <div class="ap-head">
+    <div class="ap-icon" style="background:var(--cyan)">✦</div>
+    <div>
+      <h3>ACTION PLAN — Duo → Trio: The Golden Pair + Dipping Cream</h3>
+      <p class="ap-sub">MODULE 3 Output · Premium upsell — no discounts, pure margin injection</p>
+    </div>
+  </div>
+
+  <p>Instead of slashing prices, deploy a <strong>premium Trio Add-on strategy</strong> by engineering two signature dipping creams engineered to match the flavor DNA of each customer cluster.</p>
+
+  <div class="trio-grid" style="margin-top:1.25rem">
+    <div class="trio-card featured">
+      <h4>Honey Lemon Curd</h4>
+      <p class="flavor-target">→ Targets Group 1: Bright &amp; Herbal (35.43% of Ginger Scone buyers)</p>
+      <p>Engineered to maximize the flavor experience for customers with bright, citrus &amp; herbal taste preferences. The natural bridge between Ginger Scone's warmth and the Ouro's intensity.</p>
+    </div>
+    <div class="trio-card featured">
+      <h4>Roasted Almond Butter</h4>
+      <p class="flavor-target">→ Targets Group A: Nutty &amp; Rich (30.94% of Ouro Brasileiro buyers)</p>
+      <p>Engineered to lock in coffee purists who favor nutty, deep-roasted flavor profiles. Converts the Ouro shot buyer into a trio basket with maximum sensory alignment.</p>
+    </div>
+  </div>
+
+  <div style="margin-top:1.25rem;background:var(--white);border-radius:10px;padding:1.1rem;border:1px dashed var(--border)">
+    <p style="font-size:.82rem;font-weight:700;color:var(--navy);margin-bottom:.4rem">Implementation</p>
+    <p style="font-size:.83rem;color:var(--text)">
+      Launch a point-of-sale upsell campaign: <strong>"[Golden Pair] + New Dipping Cream Add-on — $0.99"</strong><br>
+      This directly increases average basket size and injects pure, high-margin profit into the receipt — without touching core item pricing.
+    </p>
+  </div>
+</div>
+
+</main>
+
+<footer>
+  DADS 4002 · Group Project · Cross-selling Analysis &nbsp;|&nbsp;
+  Data: Coffee Shop Transaction DB (MySQL) &nbsp;|&nbsp;
+  Analysis: Python + matplotlib + seaborn &nbsp;|&nbsp;
+  <a href="coffee_cross_selling_insight.py">View source script</a>
+</footer>
+
+<!-- ════════════════════════════════════════════════════════
+     CHART.JS
+═════════════════════════════════════════════════════════ -->
+<script>
+const NAVY   = '#1B2B5A';
+const BLUE   = '#3B82F6';
+const CYAN   = '#0EA5E9';
+const INDIGO = '#4F46E5';
+const MUTED  = '#94A3B8';
+
+/* ── A) Basket Size ── */
+new Chart(document.getElementById('chartBasket'), {
+  type: 'bar',
+  data: {
+    labels: ['1 item (solo)', '2 items', '3 items', '4+ items'],
+    datasets: [{
+      label: '% of Baskets',
+      data: [75.24, 19.03, 4.65, 1.08],
+      backgroundColor: [NAVY, BLUE, CYAN, '#93C5FD'],
+      borderRadius: 6,
+    }]
+  },
+  options: {
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: c => ` ${c.raw}%` } }
+    },
+    scales: {
+      y: { title: { display: true, text: '% of Total Baskets' }, max: 90 }
+    }
+  }
+});
+
+/* ── B) Drink Solo horizontal bar ── */
+const drinkData = [
+  ['Diner Blend', 6808, 7.93], ['Columbian', 6797, 7.91], ['Brazilian', 6790, 7.91],
+  ['Ethiopia', 6777, 7.89], ['Jamaican', 6406, 7.46], ['Sunrise Chai', 4684, 5.45],
+  ['Organic', 4629, 5.39], ['Green Tea', 4525, 5.27], ['Earl Grey', 4524, 5.27],
+  ['Peppermint', 4519, 5.26], ['Dark Choc', null, 5.20], ['Eng Breakfast', null, 5.19],
+  ['Spicy Chai', null, 5.15], ['Trad Chai', null, 5.14], ['Lemon Grass', null, 5.11],
+  ['Latte', 2561, 2.98], ['Cappuccino', 2303, 2.68], ['Ouro shot', 1246, 1.45], ['Espresso', 1168, 1.36],
+];
+
+/* fill drink table */
+const tbody = document.getElementById('drinkBody');
+const maxShare = Math.max(...drinkData.map(d=>d[2]));
+drinkData.forEach(([name, sales, share]) => {
+  const pct = (share/maxShare*100).toFixed(1);
+  tbody.innerHTML += `<tr>
+    <td>${name}</td>
+    <td class="r">${sales ? sales.toLocaleString() : '—'}</td>
+    <td class="r">${share}%</td>
+    <td><div class="bar"><div class="bar-fill cyan" style="width:${pct}%"></div></div></td>
+  </tr>`;
+});
+
+new Chart(document.getElementById('chartDrinkSolo'), {
+  type: 'bar',
+  data: {
+    labels: drinkData.map(d=>d[0]),
+    datasets: [{
+      label: 'Solo Market Share %',
+      data: drinkData.map(d=>d[2]),
+      backgroundColor: drinkData.map((_,i) => i < 5 ? NAVY : BLUE+'99'),
+      borderRadius: 4,
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { title: { display: true, text: 'Solo Market Share (%)' } }
+    }
+  }
+});
+
+/* ── C) Bakery Concentration ── */
+new Chart(document.getElementById('chartBakeryConc'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Choc Croissant', 'Hazelnut Biscotti', 'Cranberry Scone', 'Others'],
+    datasets: [{
+      data: [53.06, 6.95, 6.07, 33.92],
+      backgroundColor: [NAVY, BLUE, CYAN, '#BFDBFE'],
+      borderWidth: 2,
+      borderColor: '#fff',
+    }]
+  },
+  options: {
+    plugins: {
+      legend: { position: 'bottom', labels: { font: { size: 10, family: 'JetBrains Mono' } } },
+      tooltip: { callbacks: { label: c => ` ${c.label}: ${c.raw}%` } }
+    }
+  }
+});
+
+/* ── C) Scatter: Risk vs Performance ── */
+const scatterPts = [
+  {x:6808,y:0.18,type:'Drink', label:'Diner Blend'},
+  {x:6797,y:0.18,type:'Drink', label:'Columbian'},
+  {x:6406,y:0.19,type:'Drink', label:'Jamaican'},
+  {x:4684,y:0.22,type:'Drink', label:'Sunrise Chai'},
+  {x:4519,y:0.22,type:'Drink', label:'Peppermint'},
+  {x:1084,y:1.06,type:'Bakery',label:'Choc Croissant'},
+  {x:142, y:2.94,type:'Bakery',label:'Hazelnut Biscotti'},
+  {x:124, y:3.14,type:'Bakery',label:'Cranberry Scone'},
+  {x:108, y:3.37,type:'Bakery',label:'Almond Croissant'},
+  {x:56,  y:4.68,type:'Bakery',label:'Ginger Scone ★'},
+];
+new Chart(document.getElementById('chartScatter'), {
+  type: 'scatter',
+  data: {
+    datasets: [
+      {
+        label: 'Drink',
+        data: scatterPts.filter(d=>d.type==='Drink').map(d=>({x:d.x,y:d.y,label:d.label})),
+        backgroundColor: BLUE+'AA', pointRadius: 7,
+      },
+      {
+        label: 'Bakery',
+        data: scatterPts.filter(d=>d.type==='Bakery').map(d=>({x:d.x,y:d.y,label:d.label})),
+        backgroundColor: CYAN+'AA', pointRadius: 7,
+      }
+    ]
+  },
+  options: {
+    plugins: {
+      legend: { position: 'bottom', labels: { font: { size: 10 } } },
+      tooltip: { callbacks: { label: c => `${c.raw.label}  Sales: ${c.raw.x}  CV: ${c.raw.y.toFixed(2)}` } }
+    },
+    scales: {
+      x: { title: { display: true, text: 'Solo Sales (Units)' } },
+      y: { title: { display: true, text: 'Volatility (CV proxy)' } }
+    }
+  }
+});
+
+/* ── I+J) Flavor Doughnut ── */
+new Chart(document.getElementById('chartFlavor'), {
+  type: 'bar',
+  data: {
+    labels: ['Bright & Herbal','Warm & Earthy','Rich & Creamy','Other',
+             'Nutty & Rich','Sweet & Creamy','Savory & Spiced','Other '],
+    datasets: [
+      {
+        label: 'Ginger Scone companion %',
+        data: [35.43, 38.12, 20.06, 6.39, null, null, null, null],
+        backgroundColor: [CYAN, INDIGO, BLUE, MUTED, null, null, null, null],
+        borderRadius: 4,
+      },
+      {
+        label: 'Ouro shot companion %',
+        data: [null, null, null, null, 30.94, 44.62, 17.22, 7.22],
+        backgroundColor: [null, null, null, null, BLUE, INDIGO, CYAN, MUTED],
+        borderRadius: 4,
+      }
+    ]
+  },
+  options: {
+    plugins: {
+      legend: { position: 'bottom', labels: { font: { size: 10, family: 'JetBrains Mono' } } },
+      tooltip: { callbacks: { label: c => c.raw ? ` ${c.dataset.label}: ${c.raw}%` : '' } }
+    },
+    scales: {
+      y: { title: { display: true, text: 'Weight %' } }
+    }
+  }
+});
+</script>
+
+</body>
+</html>

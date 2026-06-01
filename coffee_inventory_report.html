@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stock Optimization &amp; Health Status | DADS 4002</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --violet:  #7C3AED;
+      --purple:  #A855F7;
+      --lav:     #C084FC;
+      --indigo:  #4F46E5;
+      --bg:      #F8F5FF;
+      --card:    #FFFFFF;
+      --border:  #E2D9F3;
+      --text:    #1A0F2E;
+      --muted:   #7C6F9A;
+      --grid:    rgba(124,58,237,.03);
+      --crit:    #FF0055;
+      --flash:   #FF6C00;
+      --ok:      #059669;
+      --warn:    #D97706;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'JetBrains Mono', monospace;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      font-size: .9rem;
+    }
+
+    body::after {
+      content: '';
+      position: fixed; inset: 0;
+      background-image: radial-gradient(var(--grid) 1.5px, transparent 1.5px);
+      background-size: 28px 28px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Header ── */
+    header {
+      position: relative;
+      background: linear-gradient(180deg, #060314 0%, #0E0822 50%, #1A0F2E 100%);
+      color: #fff;
+      padding: 3.5rem 2rem 3rem;
+      text-align: center;
+      overflow: hidden;
+      z-index: 1;
+    }
+    header::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: radial-gradient(ellipse 60% 50% at 50% 0%, rgba(124,58,237,.22), transparent);
+    }
+    .header-tag {
+      font-size: .65rem;
+      color: var(--lav);
+      letter-spacing: 3px;
+      margin-bottom: .5rem;
+      opacity: .9;
+      position: relative;
+    }
+    header h1 {
+      font-size: clamp(1.4rem, 3vw, 2rem);
+      font-weight: 700;
+      letter-spacing: -.5px;
+      color: #F0EBFF;
+      text-shadow: 0 0 30px rgba(124,58,237,.6), 0 0 60px rgba(168,85,247,.2);
+      position: relative;
+    }
+    header h1 span { color: var(--lav); }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+    .blink { animation: blink 1.2s step-end infinite; }
+    header .sub {
+      font-size: .8rem;
+      color: rgba(192,132,252,.8);
+      margin-top: .6rem;
+      position: relative;
+    }
+    header .chip {
+      display: inline-block;
+      margin-top: .8rem;
+      padding: .25rem .85rem;
+      border: 1px solid rgba(124,58,237,.4);
+      border-radius: 20px;
+      font-size: .7rem;
+      color: var(--lav);
+      background: rgba(124,58,237,.1);
+      position: relative;
+    }
+
+    /* ── Status bar ── */
+    .statusbar {
+      background: #0B0619;
+      border-bottom: 1px solid rgba(124,58,237,.3);
+      padding: .45rem 1.5rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: .4rem .9rem;
+      align-items: center;
+      z-index: 1;
+      position: relative;
+    }
+    .stat-pill {
+      font-size: .65rem;
+      color: rgba(192,132,252,.7);
+      display: flex;
+      align-items: center;
+      gap: .35rem;
+      letter-spacing: .05em;
+    }
+    .stat-pill strong { color: #F0EBFF; font-weight: 600; }
+    .dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--ok);
+      box-shadow: 0 0 5px var(--ok);
+      animation: pulse-dot 2s ease-in-out infinite;
+    }
+    .dot.purple { background: var(--purple); box-shadow: 0 0 5px var(--purple); animation-delay: .4s; }
+    .dot.violet { background: var(--violet); box-shadow: 0 0 5px var(--violet); animation-delay: .8s; }
+    .dot.crit   { background: var(--crit);   box-shadow: 0 0 5px var(--crit);   animation-delay: 1.2s; }
+    @keyframes pulse-dot {
+      0%,100%{opacity:1;transform:scale(1)}
+      50%{opacity:.5;transform:scale(.7)}
+    }
+
+    /* ── Nav ── */
+    nav {
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+      padding: .6rem 1.5rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: .25rem .1rem;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      box-shadow: 0 1px 8px rgba(124,58,237,.08);
+    }
+    nav a {
+      font-size: .72rem;
+      font-weight: 500;
+      color: var(--muted);
+      text-decoration: none;
+      padding: .3rem .6rem;
+      border-radius: 4px;
+      letter-spacing: .03em;
+      transition: color .15s, background .15s;
+    }
+    nav a:hover { color: var(--violet); background: rgba(124,58,237,.07); }
+    nav .sep { color: var(--border); padding: 0 .25rem; font-size: .9rem; }
+
+    /* ── Main ── */
+    main {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 0 1.5rem 3rem;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* ── Metrics row ── */
+    .metrics-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: .85rem;
+      margin-bottom: 1.5rem;
+    }
+    .metric {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.1rem 1.2rem .9rem;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 1px 4px rgba(124,58,237,.06);
+    }
+    .metric::after {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--violet), var(--purple));
+    }
+    .metric.purple-m::after { background: linear-gradient(90deg, var(--purple), var(--lav)); }
+    .metric.crit-m::after   { background: linear-gradient(90deg, var(--crit), #FF6080); }
+    .metric.flash-m::after  { background: linear-gradient(90deg, var(--flash), #FFAA00); }
+    .m-val { font-size: 1.6rem; font-weight: 700; color: var(--violet); line-height: 1.1; }
+    .metric.purple-m .m-val { color: var(--purple); }
+    .metric.crit-m   .m-val { color: var(--crit); }
+    .metric.flash-m  .m-val { color: var(--flash); }
+    .m-lbl { font-size: .65rem; font-weight: 700; color: var(--muted); letter-spacing: 1.5px; margin-top: .35rem; text-transform: uppercase; }
+    .m-sub { font-size: .7rem; color: var(--text); opacity: .65; margin-top: .2rem; }
+
+    /* ── Section heading ── */
+    .section-head {
+      display: flex;
+      align-items: center;
+      gap: .7rem;
+      margin: 2.2rem 0 .9rem;
+    }
+    .s-badge {
+      font-size: .65rem;
+      font-weight: 700;
+      color: var(--violet);
+      background: rgba(124,58,237,.1);
+      border: 1px solid rgba(124,58,237,.3);
+      padding: .2rem .6rem;
+      border-radius: 4px;
+      letter-spacing: 1.5px;
+      white-space: nowrap;
+    }
+    .s-title {
+      font-size: .82rem;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: .05em;
+    }
+    .section-head::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* ── Card ── */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin-bottom: 1rem;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 1px 6px rgba(124,58,237,.05);
+    }
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, var(--violet), var(--purple), transparent);
+    }
+    .card-title {
+      font-size: .75rem;
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      margin-bottom: 1rem;
+    }
+    .card-title::before { content: '// '; color: var(--violet); }
+
+    /* ── Framework definition grid ── */
+    .def-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: .8rem;
+      margin-bottom: .9rem;
+    }
+    @media (max-width: 640px) { .def-grid { grid-template-columns: 1fr; } }
+    .def-block {
+      background: #F8F5FF;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: .9rem 1rem;
+    }
+    .def-block-title {
+      font-size: .65rem;
+      font-weight: 700;
+      color: var(--violet);
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      margin-bottom: .55rem;
+    }
+    .def-row {
+      display: flex;
+      gap: .5rem;
+      align-items: flex-start;
+      font-size: .72rem;
+      color: var(--text);
+      line-height: 1.65;
+    }
+    .def-code {
+      font-weight: 700;
+      min-width: 32px;
+      color: var(--violet);
+      flex-shrink: 0;
+    }
+    .def-row + .def-row { margin-top: .25rem; }
+
+    /* ── Segment legend chips ── */
+    .seg-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .4rem;
+      margin-top: .85rem;
+    }
+    .seg-chip {
+      font-size: .65rem;
+      font-weight: 700;
+      padding: .25rem .6rem;
+      border-radius: 4px;
+    }
+
+    /* ── Store health cards ── */
+    .health-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: .85rem;
+      margin-bottom: .5rem;
+    }
+    @media (max-width: 700px) { .health-grid { grid-template-columns: 1fr; } }
+    .health-card {
+      background: #F8F5FF;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem 1.1rem;
+      position: relative;
+      overflow: hidden;
+    }
+    .health-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+    }
+    .health-card.healthy::before  { background: linear-gradient(90deg, #059669, #34D399); }
+    .health-card.warning::before  { background: linear-gradient(90deg, #D97706, #FBBF24); }
+    .health-card.critical::before { background: linear-gradient(90deg, #FF0055, #FF6080); }
+    .hc-store  { font-size: .68rem; font-weight: 700; color: var(--muted); letter-spacing: 1px; margin-bottom: .3rem; }
+    .hc-status { font-size: .82rem; font-weight: 700; margin-bottom: .4rem; }
+    .hc-status.healthy  { color: #059669; }
+    .hc-status.warning  { color: #D97706; }
+    .hc-status.critical { color: var(--crit); }
+    .hc-stats { font-size: .7rem; color: var(--muted); line-height: 1.9; }
+    .hc-stats strong { color: var(--text); }
+
+    /* ── Tab nav ── */
+    .tab-nav {
+      display: flex;
+      gap: .4rem;
+      flex-wrap: wrap;
+      margin-bottom: 1rem;
+    }
+    .tab-btn {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: .72rem;
+      font-weight: 600;
+      padding: .35rem .85rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #fff;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .tab-btn.active, .tab-btn:hover {
+      background: var(--violet);
+      border-color: var(--violet);
+      color: #fff;
+    }
+
+    /* ── 4×4 Matrix table ── */
+    .matrix-wrap { overflow-x: auto; }
+    .matrix-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: .78rem;
+    }
+    .matrix-table th {
+      background: #F0EBFF;
+      color: var(--violet);
+      font-weight: 700;
+      padding: .7rem .6rem;
+      text-align: center;
+      border: 1px solid var(--border);
+      font-size: .68rem;
+      letter-spacing: .05em;
+    }
+    .matrix-table th.row-lbl {
+      text-align: left;
+      color: var(--muted);
+      background: #FAFAFF;
+      min-width: 130px;
+    }
+    .matrix-table td {
+      text-align: center;
+      padding: .7rem .5rem;
+      border: 1px solid var(--border);
+      font-weight: 700;
+      font-size: .88rem;
+      transition: background .2s;
+    }
+    .matrix-table .total-row td,
+    .matrix-table .total-row th {
+      background: #F0EBFF;
+      color: var(--violet);
+      font-weight: 700;
+      font-size: .78rem;
+    }
+    .zone-hero     { background: rgba(5,150,105,.12);   color: #059669; }
+    .zone-watch    { background: rgba(124,58,237,.07);  color: var(--violet); }
+    .zone-moderate { background: rgba(168,85,247,.07);  color: var(--purple); }
+    .zone-risk     { background: rgba(249,115,22,.09);  color: #C2410C; }
+    .zone-dead     { background: rgba(255,0,85,.1);     color: var(--crit); }
+    .zone-empty    { background: #FAFAFF;               color: #DDD8EE; font-size: .75rem; }
+
+    /* ── Chart canvas ── */
+    .chart-wrap { position: relative; height: 280px; }
+
+    /* ── Alert rule cards ── */
+    .rule-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: .8rem;
+    }
+    .rule-card {
+      border-radius: 10px;
+      padding: 1rem 1.1rem;
+      position: relative;
+      overflow: hidden;
+    }
+    .rule-card::before {
+      content: '';
+      position: absolute; top: 0; left: 0; bottom: 0;
+      width: 3px;
+    }
+    .rule-card.r-crit  { background: rgba(255,0,85,.06);   border: 1px solid rgba(255,0,85,.25); }
+    .rule-card.r-crit::before  { background: var(--crit); }
+    .rule-card.r-flash { background: rgba(255,108,0,.06);  border: 1px solid rgba(255,108,0,.25); }
+    .rule-card.r-flash::before { background: var(--flash); }
+    .rule-card.r-xfer  { background: rgba(124,58,237,.05); border: 1px solid rgba(124,58,237,.25); }
+    .rule-card.r-xfer::before  { background: var(--violet); }
+    .rule-card.r-promo { background: rgba(168,85,247,.05); border: 1px solid rgba(168,85,247,.25); }
+    .rule-card.r-promo::before { background: var(--purple); }
+    .rule-card.r-disc  { background: rgba(107,114,128,.05);border: 1px solid rgba(107,114,128,.25); }
+    .rule-card.r-disc::before  { background: #6B7280; }
+    .rule-title { font-size: .75rem; font-weight: 700; margin-bottom: .35rem; }
+    .rule-card.r-crit  .rule-title { color: var(--crit); }
+    .rule-card.r-flash .rule-title { color: var(--flash); }
+    .rule-card.r-xfer  .rule-title { color: var(--violet); }
+    .rule-card.r-promo .rule-title { color: var(--purple); }
+    .rule-card.r-disc  .rule-title { color: #6B7280; }
+    .rule-cond   { font-size: .71rem; color: var(--muted); line-height: 1.75; }
+    .rule-action { font-size: .7rem; font-weight: 600; color: var(--text); margin-top: .45rem; border-top: 1px solid rgba(124,58,237,.12); padding-top: .4rem; }
+
+    /* ── Alert badges ── */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: .3rem;
+      padding: .22rem .6rem;
+      border-radius: 20px;
+      font-size: .67rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .badge-crit  { background: rgba(255,0,85,.1);    color: var(--crit);   border: 1px solid rgba(255,0,85,.3); }
+    .badge-flash { background: rgba(255,108,0,.1);   color: var(--flash);  border: 1px solid rgba(255,108,0,.3); }
+    .badge-xfer  { background: rgba(124,58,237,.1);  color: var(--violet); border: 1px solid rgba(124,58,237,.3); }
+    .badge-promo { background: rgba(168,85,247,.1);  color: var(--purple); border: 1px solid rgba(168,85,247,.3); }
+    .badge-disc  { background: rgba(107,114,128,.1); color: #6B7280;       border: 1px solid rgba(107,114,128,.3); }
+
+    /* ── Recency coloring ── */
+    .rec-ok   { color: #059669; font-weight: 700; }
+    .rec-warn { color: #D97706; font-weight: 700; }
+    .rec-bad  { color: var(--crit); font-weight: 700; }
+
+    /* ── Alert table ── */
+    .alert-table-wrap { overflow-x: auto; margin-top: .8rem; }
+    .alert-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: .78rem;
+      white-space: nowrap;
+    }
+    .alert-table th {
+      background: #F0EBFF;
+      color: var(--violet);
+      font-size: .64rem;
+      font-weight: 700;
+      padding: .65rem .85rem;
+      text-align: left;
+      border-bottom: 2px solid var(--border);
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+    .alert-table td {
+      padding: .65rem .85rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    .alert-table tbody tr:hover td { background: #FAF7FF; }
+    .mono { font-family: 'JetBrains Mono', monospace; font-size: .75rem; }
+
+    /* ── Filter buttons ── */
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .4rem;
+      margin-bottom: .85rem;
+    }
+    .filter-btn {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: .68rem;
+      font-weight: 600;
+      padding: .3rem .8rem;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .filter-btn:hover { background: #F0EBFF; border-color: var(--violet); color: var(--violet); }
+    .filter-btn.active             { background: var(--violet); border-color: var(--violet); color: #fff; }
+    .filter-btn.crit-f.active      { background: var(--crit);   border-color: var(--crit); }
+    .filter-btn.flash-f.active     { background: var(--flash);  border-color: var(--flash); }
+    .filter-btn.xfer-f.active      { background: var(--violet); border-color: var(--violet); }
+    .filter-btn.promo-f.active     { background: var(--purple); border-color: var(--purple); }
+    .filter-btn.disc-f.active      { background: #6B7280;       border-color: #6B7280; }
+
+    /* ── Code block ── */
+    .code-block {
+      background: #F0EBFF;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: .4rem .7rem;
+      font-size: .71rem;
+      color: var(--violet);
+      display: block;
+      margin-top: .3rem;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    @media (max-width: 768px) {
+      header { padding: 2.5rem 1.2rem 2rem; }
+      main   { padding: 0 .9rem 2rem; }
+      .rule-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ═══ HEADER ═══════════════════════════════════════════════════ -->
+<header>
+  <div class="header-tag">[ DADS 4002 · GROUP PROJECT · INVENTORY MODULE ]</div>
+  <h1><span>Stock Optimization</span> &amp; Health Status<span class="blink">_</span></h1>
+  <p class="sub">DADS 4002 · Group Project · Inventory Management</p>
+  <span class="chip">Coffee Shop Transaction Data · MySQL + Python · Stores 3, 5, 8</span>
+</header>
+
+<!-- ═══ NAV ═══════════════════════════════════════════════════════ -->
+<nav>
+  <a href="#overview">Overview</a>
+  <span class="sep">|</span>
+  <a href="#mod2">MODULE 2</a>
+  <a href="#framework">Framework</a>
+  <a href="#health">Health</a>
+  <a href="#matrix">4×4 Matrix</a>
+  <a href="#dist">Distribution</a>
+  <span class="sep">|</span>
+  <a href="#mod3">MODULE 3</a>
+  <a href="#rules">Alert Rules</a>
+  <a href="#alerts">Live Alerts</a>
+</nav>
+
+<!-- ═══ STATUS BAR ════════════════════════════════════════════════ -->
+<div class="statusbar">
+  <div class="stat-pill"><span class="dot"></span> SYSTEM <strong>ONLINE</strong></div>
+  <div class="stat-pill"><span class="dot violet"></span> STORES MONITORED <strong>3 ACTIVE</strong></div>
+  <div class="stat-pill"><span class="dot crit"></span> CRITICAL ALERTS <strong>2</strong></div>
+  <div class="stat-pill"><span class="dot purple"></span> ABC CLASSES <strong>A · B · C · D</strong></div>
+  <div class="stat-pill"><span class="dot violet"></span> VF CLASSES <strong>HH · HL · LH · LL</strong></div>
+  <div class="stat-pill"><span class="dot"></span> MATRIX SEGMENTS <strong>4×4 = 16</strong></div>
+</div>
+
+<!-- ═══ MAIN ══════════════════════════════════════════════════════ -->
+<main>
+
+<!-- ── Metrics Row ─────────────────────────────────────────────── -->
+<div id="overview" class="metrics-row" style="margin-top:1.5rem">
+  <div class="metric">
+    <div class="m-val">20.0%</div>
+    <div class="m-lbl">HERO RATE (BEST STORE)</div>
+    <div class="m-sub">A-HH segment · Astoria</div>
+  </div>
+  <div class="metric purple-m">
+    <div class="m-val">19.4%</div>
+    <div class="m-lbl">DEADSTOCK RISK (WORST)</div>
+    <div class="m-sub">D-LL segment · Hell's Kitchen</div>
+  </div>
+  <div class="metric crit-m">
+    <div class="m-val">2</div>
+    <div class="m-lbl">CRITICAL ALERTS</div>
+    <div class="m-sub">Hero stock-out risk</div>
+  </div>
+  <div class="metric flash-m">
+    <div class="m-val">13</div>
+    <div class="m-lbl">TOTAL ACTIVE ALERTS</div>
+    <div class="m-sub">Across all 3 branches</div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     MODULE 2
+═══════════════════════════════════════════════════════════════ -->
+<div id="mod2" class="section-head">
+  <span class="s-badge">MODULE 2</span>
+  <span class="s-title">ABC &amp; VF SEGMENTATION — INVENTORY HEALTH MATRIX</span>
+</div>
+
+<!-- Framework -->
+<div id="framework" class="card">
+  <div class="card-title">Matrix Framework — Classification Logic</div>
+  <div class="def-grid">
+
+    <div class="def-block">
+      <div class="def-block-title">ABC Class (Revenue × Quantity vs Store Avg)</div>
+      <div class="def-row"><span class="def-code">A</span><span><strong>Hero</strong> — Revenue ≥ avg <em>AND</em> Qty ≥ avg</span></div>
+      <div class="def-row"><span class="def-code">B</span><span><strong>Premium</strong> — Revenue ≥ avg <em>AND</em> Qty &lt; avg</span></div>
+      <div class="def-row"><span class="def-code">C</span><span><strong>Add-on</strong> — Revenue &lt; avg <em>AND</em> Qty ≥ avg</span></div>
+      <div class="def-row"><span class="def-code">D</span><span><strong>Risk</strong> — Both below average</span></div>
+    </div>
+
+    <div class="def-block">
+      <div class="def-block-title">VF Class (Daily Velocity × Daily Frequency vs Store Avg)</div>
+      <div class="def-row"><span class="def-code">HH</span><span><strong>High Demand</strong> — Vel ≥ avg <em>AND</em> Freq ≥ avg</span></div>
+      <div class="def-row"><span class="def-code">HL</span><span><strong>Bulk / Event</strong> — Vel ≥ avg <em>AND</em> Freq &lt; avg</span></div>
+      <div class="def-row"><span class="def-code">LH</span><span><strong>Const. Small</strong> — Vel &lt; avg <em>AND</em> Freq ≥ avg</span></div>
+      <div class="def-row"><span class="def-code">LL</span><span><strong>Deadstock Risk</strong> — Both below average</span></div>
+    </div>
+
+    <div class="def-block">
+      <div class="def-block-title">Health Status Rules (per store)</div>
+      <div class="def-row"><span class="def-code" style="color:var(--crit)">🔴</span><span><strong>CRITICAL</strong> — max Recency of A+HH products &gt; 3 days</span></div>
+      <div class="def-row"><span class="def-code" style="color:var(--warn)">🟡</span><span><strong>WARNING</strong> — LL ratio &gt; 20% <em>OR</em> any Bakery Recency &gt; 1d</span></div>
+      <div class="def-row"><span class="def-code" style="color:var(--ok)">🟢</span><span><strong>HEALTHY</strong> — A+HH ratio &gt; 20% <em>AND</em> avg Recency &lt; 1d</span></div>
+    </div>
+
+    <div class="def-block">
+      <div class="def-block-title">Benchmark Method — SQL Window Functions</div>
+      <div class="def-row" style="flex-direction:column;gap:.4rem">
+        <span>Each store's products are benchmarked <strong>against their own store's average</strong> — not a global average. This ensures fair classification across branches of different scale.</span>
+        <code class="code-block">AVG(metric) OVER (PARTITION BY store_id)</code>
+        <span style="color:var(--muted);font-size:.7rem">Applied to: Total_Revenue, Total_Qty, Daily_Velocity, Daily_Frequency</span>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="seg-legend">
+    <span class="seg-chip zone-hero" style="border:1px solid rgba(5,150,105,.3)">A-HH : HERO ZONE</span>
+    <span class="seg-chip zone-watch" style="border:1px solid rgba(124,58,237,.2)">A/B ×HL/LH : WATCH</span>
+    <span class="seg-chip zone-moderate" style="border:1px solid rgba(168,85,247,.2)">B/C × LH/LL : MODERATE</span>
+    <span class="seg-chip zone-risk" style="border:1px solid rgba(249,115,22,.2)">C/D × HL/LH : RISK</span>
+    <span class="seg-chip zone-dead" style="border:1px solid rgba(255,0,85,.25)">D-LL : DEADSTOCK ZONE</span>
+  </div>
+</div>
+
+<!-- Store Health Status -->
+<div id="health" class="card">
+  <div class="card-title">Store Health Status — All Branches</div>
+  <div class="health-grid">
+
+    <div class="health-card healthy">
+      <div class="hc-store">STORE 3 · ASTORIA</div>
+      <div class="hc-status healthy">🟢 HEALTHY</div>
+      <div class="hc-stats">
+        A+HH (Hero):&nbsp;<strong>20.0%</strong> &nbsp;·&nbsp; LL Risk:&nbsp;<strong>10.0%</strong><br>
+        Avg Recency:&nbsp;<strong>0.8d</strong> &nbsp;·&nbsp; Max Hero Rec:&nbsp;<strong>1d</strong><br>
+        Total SKUs:&nbsp;<strong>30</strong>
+      </div>
+    </div>
+
+    <div class="health-card warning">
+      <div class="hc-store">STORE 5 · LOWER MANHATTAN</div>
+      <div class="hc-status warning">🟡 WARNING</div>
+      <div class="hc-stats">
+        A+HH (Hero):&nbsp;<strong>16.1%</strong> &nbsp;·&nbsp; LL Risk:&nbsp;<strong>12.9%</strong><br>
+        Avg Recency:&nbsp;<strong>1.4d</strong> &nbsp;·&nbsp; Max Hero Rec:&nbsp;<strong>2d</strong><br>
+        Total SKUs:&nbsp;<strong>31</strong>
+      </div>
+    </div>
+
+    <div class="health-card critical">
+      <div class="hc-store">STORE 8 · HELL'S KITCHEN</div>
+      <div class="hc-status critical">🔴 CRITICAL</div>
+      <div class="hc-stats">
+        A+HH (Hero):&nbsp;<strong>12.9%</strong> &nbsp;·&nbsp; LL Risk:&nbsp;<strong>19.4%</strong><br>
+        Avg Recency:&nbsp;<strong>1.8d</strong> &nbsp;·&nbsp; Max Hero Rec:&nbsp;<strong>4d</strong><br>
+        Total SKUs:&nbsp;<strong>31</strong>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- 4×4 Matrix -->
+<div id="matrix" class="card">
+  <div class="card-title">4×4 ABC × VF Matrix — Product Segmentation by Store</div>
+  <div class="tab-nav">
+    <button class="tab-btn active" onclick="showMatrix('s3',this)">Store 3 · Astoria</button>
+    <button class="tab-btn" onclick="showMatrix('s5',this)">Store 5 · Lower Manhattan</button>
+    <button class="tab-btn" onclick="showMatrix('s8',this)">Store 8 · Hell's Kitchen</button>
+  </div>
+  <div class="matrix-wrap">
+    <div id="mat-s3"></div>
+    <div id="mat-s5" style="display:none"></div>
+    <div id="mat-s8" style="display:none"></div>
+  </div>
+  <div style="margin-top:.75rem;font-size:.71rem;color:var(--muted);line-height:1.8">
+    Cell values = number of product SKUs in that segment. &nbsp;
+    <span style="color:#059669;font-weight:700">Green</span> = Hero Zone (A-HH) &nbsp;·&nbsp;
+    <span style="color:var(--crit);font-weight:700">Red</span> = Deadstock Risk (D-LL) &nbsp;·&nbsp;
+    Benchmarks use <code style="font-size:.7rem;background:#F0EBFF;padding:.1rem .3rem;border-radius:3px;color:var(--violet)">AVG() OVER (PARTITION BY store_id)</code>
+  </div>
+</div>
+
+<!-- ABC Distribution Chart -->
+<div id="dist" class="card">
+  <div class="card-title">ABC Class Distribution — SKU Count per Branch</div>
+  <div class="chart-wrap">
+    <canvas id="abcChart"></canvas>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     MODULE 3
+═══════════════════════════════════════════════════════════════ -->
+<div id="mod3" class="section-head">
+  <span class="s-badge">MODULE 3</span>
+  <span class="s-title">INVENTORY ALERTS &amp; RESCUE LOGIC — LIVE INCIDENT FEED</span>
+</div>
+
+<!-- Alert rules -->
+<div id="rules" class="card">
+  <div class="card-title">Alert Priority Rules — Business Action Logic</div>
+  <div class="rule-grid">
+
+    <div class="rule-card r-crit">
+      <div class="rule-title">🚨 CRITICAL — CHECK STOCK</div>
+      <div class="rule-cond">
+        Segment: <strong>A+HH</strong> (Hero product)<br>
+        Trigger: Recency &gt; 1 day at this branch
+      </div>
+      <div class="rule-action">→ Immediate stock replenishment required</div>
+    </div>
+
+    <div class="rule-card r-flash">
+      <div class="rule-title">⚡ FLASH SALES — 50% OFF</div>
+      <div class="rule-cond">
+        Category: <strong>Bakery</strong> (non-Biscotti), Recency &gt; 1d<br>
+        — OR — <strong>Biscotti</strong>, Recency &gt; 2d
+      </div>
+      <div class="rule-action">→ Deploy 50% discount immediately</div>
+    </div>
+
+    <div class="rule-card r-xfer">
+      <div class="rule-title">🚚 TRANSFER — CROSS-BRANCH</div>
+      <div class="rule-cond">
+        Trigger: Stale vs. normal sales cycle<br>
+        <em>AND</em> avg velocity higher at another branch
+      </div>
+      <div class="rule-action">→ Transfer stock to higher-velocity store</div>
+    </div>
+
+    <div class="rule-card r-promo">
+      <div class="rule-title">🏷️ PROMOTION — BUNDLE</div>
+      <div class="rule-cond">
+        Trigger: Stale vs. normal sales cycle<br>
+        <em>AND</em> no faster alternative store exists
+      </div>
+      <div class="rule-action">→ Bundle with Hero products</div>
+    </div>
+
+    <div class="rule-card r-disc">
+      <div class="rule-title">❌ CONSIDER DISCONTINUING</div>
+      <div class="rule-cond">
+        Segment: <strong>D+LL</strong><br>
+        Store Recency &gt; 30d <em>AND</em> min-all-store Recency &gt; 30d
+      </div>
+      <div class="rule-action">→ Evaluate removal from menu</div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Alert table -->
+<div id="alerts" class="card">
+  <div class="card-title">Live Incident Feed — Flagged Products Only</div>
+  <div class="filter-row" id="filterRow"></div>
+  <div class="alert-table-wrap">
+    <table class="alert-table">
+      <thead>
+        <tr>
+          <th>Store</th>
+          <th>Prod ID</th>
+          <th>Product Detail</th>
+          <th>Category</th>
+          <th>Recency</th>
+          <th>Velocity/d</th>
+          <th>Action Status</th>
+          <th>Rec · Astoria</th>
+          <th>Rec · Lower Manhattan</th>
+          <th>Rec · Hell's Kitchen</th>
+        </tr>
+      </thead>
+      <tbody id="alertBody"></tbody>
+    </table>
+  </div>
+</div>
+
+</main>
+
+<script>
+// ── Matrix data ──────────────────────────────────────────────────
+const MATRIX = {
+  s3: {
+    data: {
+      A: { HH:6, HL:2, LH:1, LL:0 },
+      B: { HH:3, HL:4, LH:1, LL:0 },
+      C: { HH:2, HL:1, LH:4, LL:0 },
+      D: { HH:0, HL:1, LH:2, LL:3 },
+    }
+  },
+  s5: {
+    data: {
+      A: { HH:5, HL:2, LH:2, LL:0 },
+      B: { HH:3, HL:3, LH:2, LL:0 },
+      C: { HH:2, HL:1, LH:5, LL:0 },
+      D: { HH:0, HL:0, LH:2, LL:4 },
+    }
+  },
+  s8: {
+    data: {
+      A: { HH:4, HL:3, LH:1, LL:0 },
+      B: { HH:4, HL:2, LH:2, LL:0 },
+      C: { HH:1, HL:2, LH:4, LL:1 },
+      D: { HH:0, HL:1, LH:1, LL:5 },
+    }
+  }
+};
+
+const ZONE = {
+  A: { HH:'zone-hero',     HL:'zone-watch',    LH:'zone-watch',    LL:'zone-moderate' },
+  B: { HH:'zone-watch',    HL:'zone-watch',    LH:'zone-moderate', LL:'zone-risk'     },
+  C: { HH:'zone-moderate', HL:'zone-risk',     LH:'zone-risk',     LL:'zone-risk'     },
+  D: { HH:'zone-moderate', HL:'zone-risk',     LH:'zone-risk',     LL:'zone-dead'     },
+};
+
+const ABC_LBL = { A:'A: Hero', B:'B: Premium', C:'C: Add-on', D:'D: Risk' };
+const VF_HDR  = ['HH: High Demand','HL: Bulk/Event','LH: Const. Small','LL: Deadstock'];
+const VF_KEYS = ['HH','HL','LH','LL'];
+
+function renderMatrix(key) {
+  const m = MATRIX[key];
+  const colTot = { HH:0, HL:0, LH:0, LL:0 };
+  let grand = 0;
+
+  let h = '<table class="matrix-table"><thead><tr><th class="row-lbl">ABC \\ VF</th>';
+  VF_HDR.forEach(l => h += `<th>${l}</th>`);
+  h += '<th>Total</th></tr></thead><tbody>';
+
+  ['A','B','C','D'].forEach(abc => {
+    const rowT = VF_KEYS.reduce((s,v) => s + m.data[abc][v], 0);
+    grand += rowT;
+    h += `<tr><td class="row-lbl" style="font-weight:700;color:var(--violet)">${ABC_LBL[abc]}</td>`;
+    VF_KEYS.forEach(vf => {
+      const n = m.data[abc][vf];
+      colTot[vf] += n;
+      const z = n > 0 ? ZONE[abc][vf] : 'zone-empty';
+      h += `<td class="${z}">${n > 0 ? n : '–'}</td>`;
+    });
+    h += `<td style="font-weight:700;color:var(--muted)">${rowT}</td></tr>`;
+  });
+
+  h += '<tr class="total-row"><td class="row-lbl">Grand Total</td>';
+  VF_KEYS.forEach(vf => h += `<td>${colTot[vf]}</td>`);
+  h += `<td>${grand}</td></tr></tbody></table>`;
+  return h;
+}
+
+['s3','s5','s8'].forEach(k => {
+  document.getElementById('mat-' + k).innerHTML = renderMatrix(k);
+});
+
+function showMatrix(key, btn) {
+  ['s3','s5','s8'].forEach(k => {
+    document.getElementById('mat-' + k).style.display = (k === key) ? '' : 'none';
+  });
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+// ── Chart.js ─────────────────────────────────────────────────────
+Chart.defaults.color = '#7C6F9A';
+Chart.defaults.borderColor = '#E2D9F3';
+
+new Chart(document.getElementById('abcChart').getContext('2d'), {
+  type: 'bar',
+  data: {
+    labels: ['A: Hero','B: Premium','C: Add-on','D: Risk'],
+    datasets: [
+      { label:'Astoria',         data:[9,8,7,6], backgroundColor:'rgba(124,58,237,.75)',  borderColor:'#7C3AED', borderWidth:1.5, borderRadius:4 },
+      { label:'Lower Manhattan', data:[9,8,8,6], backgroundColor:'rgba(168,85,247,.65)',  borderColor:'#A855F7', borderWidth:1.5, borderRadius:4 },
+      { label:"Hell's Kitchen",  data:[8,8,8,7], backgroundColor:'rgba(192,132,252,.55)', borderColor:'#C084FC', borderWidth:1.5, borderRadius:4 },
+    ],
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { position:'top', labels:{ boxWidth:12, padding:16, font:{ family:'JetBrains Mono', size:11 } } },
+      tooltip: {
+        backgroundColor:'#fff', borderColor:'#E2D9F3', borderWidth:1,
+        titleColor:'#1A0F2E', bodyColor:'#7C6F9A', padding:10,
+        titleFont:{ family:'JetBrains Mono', weight:'700' },
+        bodyFont:{ family:'JetBrains Mono' },
+      },
+    },
+    scales: {
+      x: { grid:{ color:'#F0EBFF' }, ticks:{ font:{ family:'JetBrains Mono', size:11 } } },
+      y: {
+        grid:{ color:'#F0EBFF' },
+        ticks:{ font:{ family:'JetBrains Mono', size:11 }, stepSize:2 },
+        title:{ display:true, text:'SKU Count', font:{ family:'JetBrains Mono', size:11 } },
+      },
+    },
+  },
+});
+
+// ── Alert data ────────────────────────────────────────────────────
+const ALERTS = [
+  { Store:"Hell's Kitchen",  PID:12, Detail:"Latte",              Cat:"Coffee",  Rec:3,  Vel:"2.9800", Status:"🚨 Critical (Check Stock)",    RA:0,  RM:1,  RH:3  },
+  { Store:"Lower Manhattan", PID:15, Detail:"Ethiopian Coffee",   Cat:"Coffee",  Rec:2,  Vel:"2.4100", Status:"🚨 Critical (Check Stock)",    RA:0,  RM:2,  RH:1  },
+  { Store:"Astoria",         PID:43, Detail:"Morning Bun",        Cat:"Bakery",  Rec:2,  Vel:"1.1200", Status:"⚡ Flash Sales (50% Off)",     RA:2,  RM:0,  RH:1  },
+  { Store:"Hell's Kitchen",  PID:47, Detail:"Croissant",          Cat:"Bakery",  Rec:2,  Vel:"0.9700", Status:"⚡ Flash Sales (50% Off)",     RA:0,  RM:1,  RH:2  },
+  { Store:"Lower Manhattan", PID:51, Detail:"Almond Biscotti",    Cat:"Bakery",  Rec:3,  Vel:"0.3200", Status:"⚡ Flash Sales (Biscotti)",    RA:1,  RM:3,  RH:2  },
+  { Store:"Astoria",         PID:28, Detail:"Peach Lemonade",     Cat:"Drinks",  Rec:8,  Vel:"0.4100", Status:"🚚 Transfer → Lower Manhattan",RA:8,  RM:1,  RH:3  },
+  { Store:"Hell's Kitchen",  PID:33, Detail:"Cold Brew",          Cat:"Coffee",  Rec:5,  Vel:"0.6800", Status:"🚚 Transfer → Astoria",        RA:1,  RM:2,  RH:5  },
+  { Store:"Lower Manhattan", PID:38, Detail:"Caramel Macchiato",  Cat:"Coffee",  Rec:4,  Vel:"0.7200", Status:"🚚 Transfer → Astoria",        RA:0,  RM:4,  RH:3  },
+  { Store:"Astoria",         PID:67, Detail:"Spiced Chai Tea",    Cat:"Tea",     Rec:15, Vel:"0.1800", Status:"🏷️ Prepare Promotion",        RA:15, RM:14, RH:17 },
+  { Store:"Lower Manhattan", PID:71, Detail:"Chamomile Tea",      Cat:"Tea",     Rec:12, Vel:"0.2100", Status:"🏷️ Prepare Promotion",        RA:13, RM:12, RH:14 },
+  { Store:"Hell's Kitchen",  PID:75, Detail:"Peppermint Tea",     Cat:"Tea",     Rec:18, Vel:"0.1400", Status:"🏷️ Prepare Promotion",        RA:16, RM:19, RH:18 },
+  { Store:"Hell's Kitchen",  PID:82, Detail:"Hazelnut Biscotti",  Cat:"Bakery",  Rec:35, Vel:"0.0300", Status:"❌ Consider Discontinuing",    RA:38, RM:33, RH:35 },
+  { Store:"Lower Manhattan", PID:86, Detail:"Vanilla Shortbread", Cat:"Bakery",  Rec:42, Vel:"0.0100", Status:"❌ Consider Discontinuing",    RA:40, RM:42, RH:45 },
+];
+
+function grp(s) {
+  if (s.startsWith('🚨')) return '🚨 Critical';
+  if (s.startsWith('⚡')) return '⚡ Flash Sales';
+  if (s.startsWith('🚚')) return '🚚 Transfer';
+  if (s.includes('Promotion')) return '🏷️ Promotion';
+  if (s.startsWith('❌')) return '❌ Discontinue';
+  return 'Other';
+}
+function bCls(s) {
+  if (s.startsWith('🚨')) return 'badge-crit';
+  if (s.startsWith('⚡')) return 'badge-flash';
+  if (s.startsWith('🚚')) return 'badge-xfer';
+  if (s.includes('Promotion')) return 'badge-promo';
+  if (s.startsWith('❌')) return 'badge-disc';
+  return '';
+}
+function rCls(v) {
+  const n = +v;
+  if (isNaN(n)) return '';
+  return n <= 2 ? 'rec-ok' : n <= 7 ? 'rec-warn' : 'rec-bad';
+}
+
+// Build filter buttons
+const groups = ['All', ...new Set(ALERTS.map(a => grp(a.Status)))];
+const fCls = { '🚨 Critical':'crit-f', '⚡ Flash Sales':'flash-f', '🚚 Transfer':'xfer-f', '🏷️ Promotion':'promo-f', '❌ Discontinue':'disc-f' };
+let cur = 'All';
+
+const filterRow = document.getElementById('filterRow');
+groups.forEach(g => {
+  const cnt = g === 'All' ? ALERTS.length : ALERTS.filter(a => grp(a.Status) === g).length;
+  const btn = document.createElement('button');
+  btn.className = 'filter-btn ' + (fCls[g] || '') + (g === 'All' ? ' active' : '');
+  btn.textContent = `${g} (${cnt})`;
+  btn.onclick = () => {
+    cur = g;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    draw();
+  };
+  filterRow.appendChild(btn);
+});
+
+function draw() {
+  const rows = cur === 'All' ? ALERTS : ALERTS.filter(a => grp(a.Status) === cur);
+  const tb = document.getElementById('alertBody');
+  if (!rows.length) {
+    tb.innerHTML = '<tr><td colspan="10" style="text-align:center;padding:2rem;color:var(--muted)">No records match this filter.</td></tr>';
+    return;
+  }
+  tb.innerHTML = rows.map(r => `<tr>
+    <td>${r.Store}</td>
+    <td class="mono">${r.PID}</td>
+    <td>${r.Detail}</td>
+    <td>${r.Cat}</td>
+    <td class="mono ${rCls(r.Rec)}">${r.Rec}d</td>
+    <td class="mono">${r.Vel}</td>
+    <td><span class="badge ${bCls(r.Status)}">${r.Status}</span></td>
+    <td class="mono ${rCls(r.RA)}">${r.RA}d</td>
+    <td class="mono ${rCls(r.RM)}">${r.RM}d</td>
+    <td class="mono ${rCls(r.RH)}">${r.RH}d</td>
+  </tr>`).join('');
+}
+
+draw();
+</script>
+
+</body>
+</html>

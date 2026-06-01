@@ -1,0 +1,1192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Behind the Cup — Master Control Portal | DADS 4002</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg:      #F4F7FF;
+      --card:    #FFFFFF;
+      --border:  #DDE3F0;
+      --text:    #0D1526;
+      --muted:   #5A6A8A;
+      --soft:    #EFF3FF;
+
+      --cyan:    #00E5FF;
+      --crimson: #FF1E56;
+      --violet:  #BF55EC;
+      --ok:      #10B981;
+      --warn:    #F59E0B;
+      --grid:    rgba(14,30,90,.02);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'JetBrains Mono', monospace;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      font-size: .9rem;
+    }
+
+    body::after {
+      content: '';
+      position: fixed; inset: 0;
+      background-image: radial-gradient(var(--grid) 1.5px, transparent 1.5px);
+      background-size: 28px 28px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ══════════════════════════════════════════════════════
+       HEADER
+    ══════════════════════════════════════════════════════ */
+    header {
+      position: relative;
+      background: linear-gradient(180deg, #020610 0%, #060E20 45%, #0C1530 100%);
+      overflow: hidden;
+      z-index: 1;
+    }
+
+    /* tri-color glow: cyan · violet · crimson */
+    header::before {
+      content: '';
+      position: absolute; inset: 0;
+      background:
+        radial-gradient(ellipse 50% 60% at 10%  -5%, rgba(0,229,255,.13),    transparent),
+        radial-gradient(ellipse 50% 60% at 50%  -5%, rgba(191,85,236,.17),   transparent),
+        radial-gradient(ellipse 50% 60% at 90%  -5%, rgba(255,30,86,.13),    transparent);
+      pointer-events: none;
+    }
+
+    /* scanline shimmer */
+    header::after {
+      content: '';
+      position: absolute; inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 3px,
+        rgba(255,255,255,.012) 3px,
+        rgba(255,255,255,.012) 4px
+      );
+      pointer-events: none;
+    }
+
+    .header-inner {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 3.8rem 2rem 0;
+      text-align: center;
+      position: relative;
+      z-index: 1;
+    }
+
+    .header-kicker {
+      font-size: .6rem;
+      letter-spacing: 4px;
+      color: rgba(191,85,236,.8);
+      margin-bottom: .55rem;
+      text-transform: uppercase;
+    }
+
+    header h1 {
+      font-size: clamp(1.25rem, 3.2vw, 2rem);
+      font-weight: 700;
+      color: #ECF0FF;
+      letter-spacing: -.3px;
+      line-height: 1.35;
+      text-shadow: 0 0 40px rgba(191,85,236,.35), 0 0 80px rgba(191,85,236,.12);
+      position: relative;
+    }
+    header h1 .c-cyan   { color: #00E5FF; }
+    header h1 .c-violet { color: #CF9DFF; }
+    header h1 .c-crim   { color: #FF6080; }
+
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+    .blink { animation: blink 1.2s step-end infinite; color: #CF9DFF; }
+
+    .header-sub {
+      font-size: .78rem;
+      color: rgba(180,195,230,.65);
+      margin-top: .65rem;
+      letter-spacing: .03em;
+    }
+
+    /* ── Status chips ── */
+    .h-chips {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: .5rem;
+      margin: 1.2rem 0 0;
+    }
+    .h-chip {
+      font-size: .67rem;
+      padding: .28rem .85rem;
+      border-radius: 20px;
+      border: 1px solid rgba(255,255,255,.1);
+      background: rgba(255,255,255,.055);
+      color: rgba(200,215,245,.85);
+      display: flex;
+      align-items: center;
+      gap: .4rem;
+      backdrop-filter: blur(4px);
+    }
+    .dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      animation: pulse-dot 2s ease-in-out infinite;
+      flex-shrink: 0;
+    }
+    .dot-ok     { background: #10B981; box-shadow: 0 0 6px #10B981; }
+    .dot-cyan   { background: var(--cyan);    box-shadow: 0 0 6px var(--cyan);    animation-delay: .35s; }
+    .dot-violet { background: var(--violet);  box-shadow: 0 0 6px var(--violet);  animation-delay: .7s; }
+    .dot-warn   { background: var(--warn);    box-shadow: 0 0 6px var(--warn);    animation-delay: 1.05s; }
+    @keyframes pulse-dot {
+      0%,100%{opacity:1;transform:scale(1)}
+      50%{opacity:.45;transform:scale(.65)}
+    }
+
+    /* ── Activity Log Terminal ── */
+    .log-wrap {
+      max-width: 1100px;
+      margin: 1.5rem auto 0;
+      padding: 0 2rem 2.5rem;
+      position: relative;
+      z-index: 1;
+    }
+    .log-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: .45rem;
+    }
+    .log-toplabel {
+      font-size: .62rem;
+      color: rgba(191,85,236,.8);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+    }
+    .log-path {
+      font-size: .6rem;
+      color: rgba(140,160,200,.45);
+    }
+    .log-live {
+      font-size: .58rem;
+      padding: .15rem .5rem;
+      border-radius: 3px;
+      background: rgba(16,185,129,.13);
+      color: #10B981;
+      border: 1px solid rgba(16,185,129,.3);
+      letter-spacing: 1px;
+    }
+    .log-terminal {
+      background: rgba(0,0,0,.5);
+      border: 1px solid rgba(191,85,236,.18);
+      border-radius: 8px;
+      padding: .9rem 1.1rem;
+      height: 108px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(191,85,236,.25) transparent;
+    }
+    .log-terminal::-webkit-scrollbar       { width: 3px; }
+    .log-terminal::-webkit-scrollbar-thumb { background: rgba(191,85,236,.25); border-radius: 2px; }
+    .log-line {
+      font-size: .65rem;
+      line-height: 1.8;
+      white-space: nowrap;
+    }
+    .log-ts   { color: rgba(100,125,175,.55); }
+    .log-act  { color: rgba(0,229,255,.75); }
+    .log-det  { color: rgba(190,205,235,.8); }
+    .log-ok   { color: #10B981; font-weight: 700; }
+    .log-alert{ color: #FF1E56; font-weight: 700; }
+
+    /* ══════════════════════════════════════════════════════
+       STATUS BAR
+    ══════════════════════════════════════════════════════ */
+    .statusbar {
+      background: #060E20;
+      border-bottom: 1px solid rgba(255,255,255,.06);
+      padding: .42rem 2rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: .35rem .95rem;
+      align-items: center;
+      position: relative;
+      z-index: 1;
+    }
+    .stat-pill {
+      font-size: .62rem;
+      color: rgba(130,150,195,.65);
+      display: flex;
+      align-items: center;
+      gap: .35rem;
+      letter-spacing: .04em;
+    }
+    .stat-pill strong { color: rgba(210,225,255,.9); font-weight: 600; }
+    .stat-div { width: 1px; height: 11px; background: rgba(255,255,255,.07); }
+
+    /* ══════════════════════════════════════════════════════
+       NAV
+    ══════════════════════════════════════════════════════ */
+    nav {
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+      padding: .6rem 2rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: .2rem .05rem;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      box-shadow: 0 1px 10px rgba(14,30,90,.06);
+    }
+    nav a {
+      font-size: .72rem;
+      font-weight: 500;
+      color: var(--muted);
+      text-decoration: none;
+      padding: .3rem .65rem;
+      border-radius: 4px;
+      transition: all .15s;
+    }
+    nav a:hover { color: #1E3A9E; background: rgba(30,58,158,.06); }
+    nav .sep { color: #D8E0EE; padding: 0 .25rem; }
+
+    /* ══════════════════════════════════════════════════════
+       MAIN
+    ══════════════════════════════════════════════════════ */
+    main {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 0 1.5rem 3.5rem;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* ── Section heading ── */
+    .sec-head {
+      display: flex;
+      align-items: center;
+      gap: .7rem;
+      margin: 2.5rem 0 1rem;
+    }
+    .sec-badge {
+      font-size: .6rem;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      color: #1E3A9E;
+      background: rgba(30,58,158,.08);
+      border: 1px solid rgba(30,58,158,.2);
+      padding: .2rem .65rem;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+    .sec-title {
+      font-size: .8rem;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: .04em;
+    }
+    .sec-head::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+    /* ══════════════════════════════════════════════════════
+       PROJECT BRIEF PANEL
+    ══════════════════════════════════════════════════════ */
+    .brief-panel {
+      background: linear-gradient(135deg,
+        rgba(0,229,255,.03)   0%,
+        rgba(191,85,236,.04) 50%,
+        rgba(255,30,86,.03)  100%
+      );
+      border: 1px solid rgba(30,58,158,.1);
+      border-radius: 16px;
+      padding: 2rem;
+      position: relative;
+      overflow: hidden;
+    }
+    .brief-panel::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, var(--cyan), var(--violet), var(--crimson));
+    }
+
+    .brief-layout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2.2rem;
+      align-items: start;
+    }
+    @media (max-width: 800px) { .brief-layout { grid-template-columns: 1fr; } }
+
+    .brief-text h2 {
+      font-size: .82rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: .75rem;
+      display: flex;
+      align-items: center;
+      gap: .4rem;
+    }
+    .brief-text h2::before { content: '//'; color: #1E3A9E; margin-right: .1rem; }
+    .brief-text p {
+      font-size: .76rem;
+      color: var(--muted);
+      line-height: 1.85;
+      margin-bottom: .65rem;
+    }
+    .brief-text p strong { color: var(--text); }
+
+    .brief-meta {
+      margin-top: 1.1rem;
+      display: flex;
+      flex-direction: column;
+      gap: .42rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+    }
+    .meta-row { display: flex; gap: .6rem; font-size: .7rem; }
+    .meta-key { color: #1E3A9E; font-weight: 700; min-width: 78px; flex-shrink: 0; }
+    .meta-val { color: var(--muted); }
+
+    /* ── ER Diagram ── */
+    .er-box {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.4rem;
+      position: relative;
+      overflow: hidden;
+    }
+    .er-box::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, #1E3A9E, rgba(30,58,158,.08));
+    }
+    .er-box-title {
+      font-size: .65rem;
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      margin-bottom: 1rem;
+    }
+    .er-box-title::before { content: '// '; color: #1E3A9E; }
+
+    .er-diagram {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      overflow-x: auto;
+      padding-bottom: .5rem;
+    }
+
+    /* individual table box */
+    .er-tbl {
+      flex-shrink: 0;
+      border: 1.5px solid #B8CBE8;
+      border-radius: 5px;
+      overflow: hidden;
+      font-size: .64rem;
+      min-width: 148px;
+    }
+    .er-tbl-head {
+      background: #C4D9F2;
+      padding: .38rem .6rem;
+      font-weight: 700;
+      color: #1A3560;
+      display: flex;
+      align-items: center;
+      gap: .4rem;
+      border-bottom: 1px solid #B8CBE8;
+    }
+    .er-tbl-icon {
+      width: 13px; height: 13px;
+      border: 1.5px solid #1A3560;
+      border-radius: 2px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: .5rem; flex-shrink: 0;
+      color: #1A3560;
+    }
+    .er-row {
+      padding: .26rem .6rem;
+      display: flex;
+      align-items: center;
+      gap: .3rem;
+      border-bottom: 1px solid #EBF1F8;
+      color: #253C5E;
+    }
+    .er-row:last-of-type  { border-bottom: none; }
+    .er-row .ri           { font-size: .58rem; min-width: 14px; }
+    .er-row.pk .ri        { color: #B8860B; }
+    .er-row.fk .ri        { color: #BB2244; }
+    .er-row .rn           { font-weight: 500; color: #172A45; }
+    .er-row .rt           { color: #7090B0; font-size: .59rem; margin-left: auto; padding-left: .3rem; }
+    .er-indexes {
+      background: #EBF1F8;
+      padding: .25rem .6rem;
+      font-size: .58rem;
+      color: #6080A0;
+      display: flex;
+      justify-content: space-between;
+      border-top: 1px solid #B8CBE8;
+    }
+
+    /* connector between tables */
+    .er-conn {
+      display: flex;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .er-conn-line { width: 18px; height: 1.5px; background: #94A8C0; }
+    .er-conn-lbl {
+      font-size: .54rem;
+      color: #94A8C0;
+      background: #EFF3FA;
+      padding: .1rem .22rem;
+      border-radius: 3px;
+      border: 1px solid #CDD8E8;
+      white-space: nowrap;
+    }
+
+    .er-legend {
+      display: flex;
+      gap: 1.2rem;
+      flex-wrap: wrap;
+      margin-top: .8rem;
+      padding-top: .7rem;
+      border-top: 1px solid var(--border);
+      font-size: .64rem;
+      color: var(--muted);
+    }
+
+    /* ══════════════════════════════════════════════════════
+       MODULE CARDS
+    ══════════════════════════════════════════════════════ */
+    .modules-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 1.3rem;
+    }
+
+    .m-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: transform .22s ease, box-shadow .25s ease, border-color .25s;
+      position: relative;
+    }
+
+    .m-card:hover { transform: translateY(-4px); }
+    .m-card.cc:hover { box-shadow: 0 10px 35px rgba(0,229,255,.18),  0 2px 8px rgba(0,0,0,.07); border-color: rgba(0,229,255,.45); }
+    .m-card.cr:hover { box-shadow: 0 10px 35px rgba(255,30,86,.18),  0 2px 8px rgba(0,0,0,.07); border-color: rgba(255,30,86,.45); }
+    .m-card.cv:hover { box-shadow: 0 10px 35px rgba(191,85,236,.18), 0 2px 8px rgba(0,0,0,.07); border-color: rgba(191,85,236,.45); }
+
+    /* top accent bar */
+    .m-bar { height: 3px; width: 100%; }
+    .cc .m-bar { background: linear-gradient(90deg, #00E5FF, #00C4DB); }
+    .cr .m-bar { background: linear-gradient(90deg, #FF1E56, #FF6080); }
+    .cv .m-bar { background: linear-gradient(90deg, #BF55EC, #D880FF); }
+
+    .m-body {
+      padding: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+
+    .m-num {
+      font-size: .62rem;
+      font-weight: 700;
+      letter-spacing: 2px;
+      margin-bottom: .4rem;
+    }
+    .cc .m-num { color: rgba(0,200,225,.85); }
+    .cr .m-num { color: rgba(210,20,60,.85); }
+    .cv .m-num { color: rgba(165,60,210,.85); }
+
+    .m-title {
+      font-size: .95rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: .3rem;
+      line-height: 1.3;
+    }
+
+    .m-file {
+      font-size: .64rem;
+      color: var(--muted);
+      margin-bottom: .9rem;
+      display: flex;
+      align-items: center;
+      gap: .3rem;
+    }
+    .m-file::before { content: 'REF:'; font-weight: 700; color: var(--muted); }
+
+    .m-desc {
+      font-size: .75rem;
+      color: var(--muted);
+      line-height: 1.8;
+      margin-bottom: 1rem;
+    }
+    .m-desc strong { color: var(--text); }
+
+    /* SQL terminal */
+    .sql-term {
+      background: #06091A;
+      border-radius: 9px;
+      padding: 1rem 1.1rem;
+      margin-bottom: 1.1rem;
+      flex: 1;
+    }
+    .term-topbar {
+      display: flex;
+      align-items: center;
+      gap: .4rem;
+      margin-bottom: .8rem;
+    }
+    .tdot { width: 9px; height: 9px; border-radius: 50%; }
+    .tdot:nth-child(1){ background: #FF5F57; }
+    .tdot:nth-child(2){ background: #FFBD2E; }
+    .tdot:nth-child(3){ background: #28CA41; }
+    .term-label {
+      font-size: .58rem;
+      color: rgba(130,155,205,.4);
+      margin-left: auto;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+    }
+
+    .sql-row {
+      display: flex;
+      gap: .5rem;
+      align-items: flex-start;
+      margin-bottom: .6rem;
+    }
+    .sql-row:last-child { margin-bottom: 0; }
+    .sql-prompt { font-size: .68rem; flex-shrink: 0; margin-top: .06rem; }
+    .cc .sql-prompt { color: rgba(0,229,255,.55); }
+    .cr .sql-prompt { color: rgba(255,30,86,.55); }
+    .cv .sql-prompt { color: rgba(191,85,236,.55); }
+
+    .sql-block { display: flex; flex-direction: column; gap: .1rem; }
+    .sql-cmd { font-size: .69rem; font-weight: 600; line-height: 1.3; }
+    .cc .sql-cmd { color: #00E5FF; }
+    .cr .sql-cmd { color: #FF5577; }
+    .cv .sql-cmd { color: #D09AF5; }
+
+    .sql-note { font-size: .66rem; color: rgba(120,145,195,.7); line-height: 1.55; }
+
+    /* CTA button */
+    .m-cta { display: flex; justify-content: flex-end; margin-top: auto; }
+    .btn-mod {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: .72rem;
+      font-weight: 700;
+      padding: .55rem 1.3rem;
+      border-radius: 8px;
+      border: 1.5px solid;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: .45rem;
+      transition: all .2s ease;
+      letter-spacing: .03em;
+    }
+    .cc .btn-mod { color: rgba(0,185,210,.9);  border-color: rgba(0,229,255,.35);  background: rgba(0,229,255,.05); }
+    .cc .btn-mod:hover { background: #00E5FF; border-color: #00E5FF; color: #003040; }
+    .cr .btn-mod { color: rgba(210,20,55,.9);  border-color: rgba(255,30,86,.35);  background: rgba(255,30,86,.05); }
+    .cr .btn-mod:hover { background: #FF1E56; border-color: #FF1E56; color: #fff; }
+    .cv .btn-mod { color: rgba(165,55,210,.9); border-color: rgba(191,85,236,.35); background: rgba(191,85,236,.05); }
+    .cv .btn-mod:hover { background: #BF55EC; border-color: #BF55EC; color: #fff; }
+
+    /* ══════════════════════════════════════════════════════
+       FOOTER
+    ══════════════════════════════════════════════════════ */
+    footer {
+      background: #05080F;
+      color: rgba(150,170,215,.65);
+      padding: 2.8rem 2rem 2rem;
+      position: relative;
+      z-index: 1;
+      text-align: center;
+    }
+    footer::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg,
+        transparent,
+        rgba(0,229,255,.3),
+        rgba(191,85,236,.5),
+        rgba(255,30,86,.3),
+        transparent
+      );
+    }
+    .footer-inner { max-width: 1100px; margin: 0 auto; }
+
+    .footer-project {
+      font-size: .8rem;
+      font-weight: 700;
+      color: rgba(205,220,255,.9);
+      margin-bottom: .35rem;
+      letter-spacing: .05em;
+    }
+    .footer-course {
+      font-size: .7rem;
+      color: rgba(120,145,195,.65);
+      margin-bottom: 1.8rem;
+    }
+
+    .team-grid {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: .6rem 2rem;
+      margin-bottom: 1.6rem;
+    }
+    .team-member {
+      font-size: .72rem;
+      color: rgba(175,195,240,.82);
+      display: flex;
+      align-items: center;
+      gap: .45rem;
+    }
+    .team-member::before { content: '◈'; color: rgba(191,85,236,.55); font-size: .58rem; }
+
+    .footer-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: .5rem;
+      font-size: .62rem;
+      color: rgba(100,125,175,.55);
+      letter-spacing: .07em;
+      text-transform: uppercase;
+      padding-top: 1rem;
+      border-top: 1px solid rgba(255,255,255,.04);
+    }
+    .footer-tag .hl-c { color: rgba(0,229,255,.55); }
+    .footer-tag .hl-v { color: rgba(191,85,236,.55); }
+    .footer-tag .sep  { opacity: .3; }
+
+    @media (max-width: 768px) {
+      .header-inner  { padding: 2.8rem 1.2rem 0; }
+      .log-wrap      { padding: 0 1.2rem 2rem; }
+      .statusbar     { padding: .42rem 1.2rem; }
+      nav            { padding: .6rem 1.2rem; }
+      main           { padding: 0 .9rem 2.5rem; }
+      .modules-grid  { grid-template-columns: 1fr; }
+      .brief-layout  { grid-template-columns: 1fr; }
+      .er-diagram    { flex-direction: column; gap: .5rem; }
+      .er-conn       { transform: rotate(90deg); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ═══ HEADER ═══════════════════════════════════════════════════ -->
+<header>
+  <div class="header-inner">
+    <div class="header-kicker">[ DADS 4002 · MASTER CONTROL PORTAL · ANALYTICS COMMAND CENTER ]</div>
+    <h1>
+      <span class="c-cyan">Behind-the-Cup</span><br>
+      Coffee Shop Management &amp; <span class="c-violet">BI System</span><span class="blink">_</span>
+    </h1>
+    <p class="header-sub">
+      DADS 4002 Group Project &nbsp;·&nbsp; Python CLI + MySQL Relational Engine + HTML Analytics Suite
+    </p>
+    <div class="h-chips">
+      <span class="h-chip"><span class="dot dot-ok"></span> System Status: <strong>ONLINE</strong></span>
+      <span class="h-chip"><span class="dot dot-cyan"></span> DB Connection: <strong>MySQL (Connected)</strong></span>
+      <span class="h-chip"><span class="dot dot-violet"></span> Analytics Modules: <strong>3 Active</strong></span>
+      <span class="h-chip"><span class="dot dot-warn"></span> Stores Monitored: <strong>3 Branches</strong></span>
+    </div>
+  </div>
+
+  <!-- Activity Log Terminal -->
+  <div class="log-wrap">
+    <div class="log-topbar">
+      <div class="log-toplabel">
+        ◈ Activity Log Terminal
+        <span class="log-path">→ logs/activity_log.txt</span>
+      </div>
+      <span class="log-live">● LIVE</span>
+    </div>
+    <div class="log-terminal" id="logTerminal"></div>
+  </div>
+</header>
+
+<!-- ═══ STATUS BAR ════════════════════════════════════════════════ -->
+<div class="statusbar">
+  <span class="stat-pill"><span class="dot dot-ok" style="width:5px;height:5px"></span> System <strong>ONLINE</strong></span>
+  <span class="stat-div"></span>
+  <span class="stat-pill">Engine <strong>Python 3 CLI + MySQL 8</strong></span>
+  <span class="stat-div"></span>
+  <span class="stat-pill">Source <strong>Kaggle — Coffee Shop Sales Dataset</strong></span>
+  <span class="stat-div"></span>
+  <span class="stat-pill">Schema <strong>3 Tables · transaction · product · store</strong></span>
+  <span class="stat-div"></span>
+  <span class="stat-pill">Branches <strong>Astoria · Lower Manhattan · Hell's Kitchen</strong></span>
+  <span class="stat-div"></span>
+  <span class="stat-pill">Modules <strong>3 Deployed</strong></span>
+</div>
+
+<!-- ═══ NAV ═══════════════════════════════════════════════════════ -->
+<nav>
+  <a href="#brief">Project Brief</a>
+  <span class="sep">|</span>
+  <a href="#modules">Analytics Modules</a>
+  <span class="sep">·</span>
+  <a href="#cross-sell">Cross-Selling</a>
+  <span class="sep">·</span>
+  <a href="#location">Location</a>
+  <span class="sep">·</span>
+  <a href="#inventory">Inventory</a>
+  <span class="sep">|</span>
+  <a href="#team">Team</a>
+</nav>
+
+<!-- ═══ MAIN ══════════════════════════════════════════════════════ -->
+<main>
+
+<!-- ── Section: Project Brief ─────────────────────────────────── -->
+<div id="brief" class="sec-head" style="margin-top:2rem">
+  <span class="sec-badge">PROJECT BRIEF</span>
+  <span class="sec-title">SYSTEM ARCHITECTURE &amp; RELATIONAL DATABASE BLUEPRINT</span>
+</div>
+
+<div class="brief-panel">
+  <div class="brief-layout">
+
+    <!-- Left: text -->
+    <div class="brief-text">
+      <h2>Project Blueprint</h2>
+      <p>
+        <strong>Behind the Cup</strong> is an integrated business intelligence system developed for
+        DADS 4002 (Basic Programming and Database Management). It bridges a
+        <strong>Python Command-Line Interface</strong>, a structured
+        <strong>MySQL Relational Database</strong>, and a suite of
+        <strong>responsive HTML analytical dashboards</strong> into one cohesive platform.
+      </p>
+      <p>
+        The system ingests raw commercial transaction records from the public
+        <strong>Kaggle "Coffee Shop Sales"</strong> dataset into a normalized three-table MySQL schema,
+        enabling complex multi-layered SQL analytics that power real strategic business decisions.
+      </p>
+      <p>
+        The backend executes advanced SQL including <strong>SQL Window Functions</strong>,
+        <strong>Common Table Expressions (CTEs)</strong>, <strong>multi-table JOINs</strong>,
+        <strong>CASE WHEN segmentation</strong>, and <strong>Market Basket Analysis aggregations</strong>
+        — all surfaced through three dedicated analytics dashboards.
+      </p>
+      <div class="brief-meta">
+        <div class="meta-row">
+          <span class="meta-key">COURSE</span>
+          <span class="meta-val">DADS 4002 — Basic Programming &amp; Database Management</span>
+        </div>
+        <div class="meta-row">
+          <span class="meta-key">DATASET</span>
+          <span class="meta-val">Kaggle · Coffee Shop Sales (Commercial Transaction Records)</span>
+        </div>
+        <div class="meta-row">
+          <span class="meta-key">BRANCHES</span>
+          <span class="meta-val">Astoria · Lower Manhattan · Hell's Kitchen (New York City)</span>
+        </div>
+        <div class="meta-row">
+          <span class="meta-key">STACK</span>
+          <span class="meta-val">Python 3 · MySQL Connector · MySQL 8 · HTML5 / CSS3 / JS</span>
+        </div>
+        <div class="meta-row">
+          <span class="meta-key">CORE OBJ.</span>
+          <span class="meta-val">CRUD Operations + Multi-layered SQL Analytics → Business Actions</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: ER diagram -->
+    <div>
+      <div class="er-box">
+        <div class="er-box-title">Relational Database Blueprint — ER Diagram</div>
+        <div class="er-diagram">
+
+          <!-- product table -->
+          <div class="er-tbl">
+            <div class="er-tbl-head">
+              <div class="er-tbl-icon">▣</div>
+              product
+            </div>
+            <div class="er-row pk">
+              <span class="ri">🔑</span>
+              <span class="rn">product_id</span>
+              <span class="rt">INT</span>
+            </div>
+            <div class="er-row">
+              <span class="ri">◇</span>
+              <span class="rn">product_category</span>
+              <span class="rt">TEXT</span>
+            </div>
+            <div class="er-row">
+              <span class="ri">◇</span>
+              <span class="rn">product_type</span>
+              <span class="rt">TEXT</span>
+            </div>
+            <div class="er-row">
+              <span class="ri">◇</span>
+              <span class="rn">product_detail</span>
+              <span class="rt">TEXT</span>
+            </div>
+            <div class="er-indexes"><span>Indexes</span><span>▶</span></div>
+          </div>
+
+          <!-- connector: product → transactions -->
+          <div class="er-conn">
+            <div class="er-conn-line"></div>
+            <div class="er-conn-lbl">1 : N</div>
+            <div class="er-conn-line"></div>
+          </div>
+
+          <!-- transactions table -->
+          <div class="er-tbl" style="min-width:168px">
+            <div class="er-tbl-head">
+              <div class="er-tbl-icon">▣</div>
+              transactions
+            </div>
+            <div class="er-row pk">
+              <span class="ri">🔑</span>
+              <span class="rn">transaction_id</span>
+              <span class="rt">INT</span>
+            </div>
+            <div class="er-row">
+              <span class="ri">◇</span>
+              <span class="rn">transaction_date</span>
+              <span class="rt">DATE</span>
+            </div>
+            <div class="er-row">
+              <span class="ri">◇</span>
+              <span class="rn">transaction_time</span>
+              <span class="rt">TIME</span>
+            </div>
+            <div class="er-row">
+              <span class="ri">◇</span>
+              <span class="rn">transaction_qty</span>
+              <span class="rt">INT</span>
+            </div>
+            <div class="er-row fk">
+              <span class="ri">🔗</span>
+              <span class="rn">store_id</span>
+              <span class="rt">INT · FK</span>
+            </div>
+            <div class="er-row fk">
+              <span class="ri">🔗</span>
+              <span class="rn">product_id</span>
+              <span class="rt">INT · FK</span>
+            </div>
+            <div class="er-row">
+              <span class="ri">◇</span>
+              <span class="rn">unit_price</span>
+              <span class="rt">DEC(10,2)</span>
+            </div>
+            <div class="er-indexes"><span>Indexes</span><span>▶</span></div>
+          </div>
+
+          <!-- connector: transactions → store -->
+          <div class="er-conn">
+            <div class="er-conn-line"></div>
+            <div class="er-conn-lbl">N : 1</div>
+            <div class="er-conn-line"></div>
+          </div>
+
+          <!-- store table -->
+          <div class="er-tbl">
+            <div class="er-tbl-head">
+              <div class="er-tbl-icon">▣</div>
+              store
+            </div>
+            <div class="er-row pk">
+              <span class="ri">🔑</span>
+              <span class="rn">store_id</span>
+              <span class="rt">INT</span>
+            </div>
+            <div class="er-row">
+              <span class="ri">◇</span>
+              <span class="rn">store_location</span>
+              <span class="rt">TEXT</span>
+            </div>
+            <div class="er-indexes"><span>Indexes</span><span>▶</span></div>
+          </div>
+
+        </div><!-- .er-diagram -->
+
+        <div class="er-legend">
+          <span>🔑 Primary Key</span>
+          <span>🔗 Foreign Key</span>
+          <span>◇ Attribute</span>
+          <span style="margin-left:auto;color:#1E3A9E;font-weight:700">1:N Relationship</span>
+        </div>
+      </div><!-- .er-box -->
+    </div>
+
+  </div><!-- .brief-layout -->
+</div><!-- .brief-panel -->
+
+<!-- ── Section: Modules ───────────────────────────────────────── -->
+<div id="modules" class="sec-head">
+  <span class="sec-badge">ANALYTICS MODULES</span>
+  <span class="sec-title">MASTER NAVIGATION — SELECT AN ANALYTICS MODULE</span>
+</div>
+
+<div class="modules-grid">
+
+  <!-- ── CARD 1: CROSS-SELLING ── -->
+  <div id="cross-sell" class="m-card cc">
+    <div class="m-bar"></div>
+    <div class="m-body">
+      <div class="m-num">MODULE 01 &nbsp;·&nbsp; CROSS-SELLING ANALYTICS</div>
+      <div class="m-title">Cross-selling Analysis</div>
+      <div class="m-file">coffee_cross_selling_insight.py</div>
+      <p class="m-desc">
+        Solves the <strong>"75.24% Solo Receipt Crisis"</strong> by engineering product-bundling
+        strategies via customer flavor-profile clustering, market basket analysis,
+        and product-pair lift scoring — targeting the Ginger Scone + Ouro Brasileiro
+        Golden Pair with a lift of <strong>15.82×</strong>.
+      </p>
+
+      <div class="sql-term">
+        <div class="term-topbar">
+          <div class="tdot"></div><div class="tdot"></div><div class="tdot"></div>
+          <span class="term-label">SQL Engine · Query Matrix</span>
+        </div>
+
+        <div class="sql-row">
+          <span class="sql-prompt">›</span>
+          <div class="sql-block">
+            <span class="sql-cmd">CREATE OR REPLACE VIEW view_product_cleaned</span>
+            <span class="sql-note">Executes TRIM &amp; REPLACE directly in MySQL to strip size suffixes ('Lg', 'Rg', 'Sm') and normalize product names at the database layer.</span>
+          </div>
+        </div>
+
+        <div class="sql-row">
+          <span class="sql-prompt">›</span>
+          <div class="sql-block">
+            <span class="sql-cmd">GROUP BY transaction_date, transaction_time, store_id</span>
+            <span class="sql-note">Consolidates multi-line raw transactions into singular Unique Baskets for basket-level aggregation.</span>
+          </div>
+        </div>
+
+        <div class="sql-row">
+          <span class="sql-prompt">›</span>
+          <div class="sql-block">
+            <span class="sql-cmd">COUNT(new_product_detail) — Basket Size Distribution</span>
+            <span class="sql-note">Computes basket size distributions — flags 75.24% solo baskets as the primary cross-sell opportunity signal.</span>
+          </div>
+        </div>
+
+        <div class="sql-row">
+          <span class="sql-prompt">›</span>
+          <div class="sql-block">
+            <span class="sql-cmd">Market Basket Analysis — Support, Confidence &amp; Lift</span>
+            <span class="sql-note">Conditional aggregations &amp; subqueries output transaction frequencies, Support %, Confidence %, and Lift scores. Golden Pair Lift: 15.82×.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="m-cta">
+        <a href="coffee_cross_selling_report.html" class="btn-mod">Access Module →</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── CARD 2: LOCATION ── -->
+  <div id="location" class="m-card cr">
+    <div class="m-bar"></div>
+    <div class="m-body">
+      <div class="m-num">MODULE 02 &nbsp;·&nbsp; LOCATION &amp; TIME ANALYTICS</div>
+      <div class="m-title">Branch &amp; Time Matrix Control</div>
+      <div class="m-file">coffee_location_insight.py</div>
+      <p class="m-desc">
+        Identifies <strong>localized revenue strengths</strong> and <strong>peak daypart hours</strong>
+        across all three NYC branches to optimize geo-targeted marketing,
+        menu prioritization, and barista shift scheduling via spatial-temporal heatmaps.
+      </p>
+
+      <div class="sql-term">
+        <div class="term-topbar">
+          <div class="tdot"></div><div class="tdot"></div><div class="tdot"></div>
+          <span class="term-label">SQL Engine · Query Matrix</span>
+        </div>
+
+        <div class="sql-row">
+          <span class="sql-prompt">›</span>
+          <div class="sql-block">
+            <span class="sql-cmd">SUM(transaction_qty * unit_price) — Revenue Matrix</span>
+            <span class="sql-note">Computes total revenue per product category grouped by store branch — building a full product-location revenue heatmap.</span>
+          </div>
+        </div>
+
+        <div class="sql-row">
+          <span class="sql-prompt">›</span>
+          <div class="sql-block">
+            <span class="sql-cmd">Product-Location Fit Query — &gt;+5 pp above cross-branch avg</span>
+            <span class="sql-note">Comparative SQL subqueries isolate product types outperforming the cross-branch average by more than 5 percentage points — flagging hyper-local strengths.</span>
+          </div>
+        </div>
+
+        <div class="sql-row">
+          <span class="sql-prompt">›</span>
+          <div class="sql-block">
+            <span class="sql-cmd">HOUR(transaction_time) — Temporal Data Extraction</span>
+            <span class="sql-note">Groups revenue by hour of day to produce 24-hour trend heatmaps per branch — identifying morning rush vs. off-peak windows for daypart marketing.</span>
+          </div>
+        </div>
+
+        <div class="sql-row">
+          <span class="sql-prompt">›</span>
+          <div class="sql-block">
+            <span class="sql-cmd">INNER JOIN transaction · product · store</span>
+            <span class="sql-note">Multi-table JOINs via Primary/Foreign keys merge spatial (branch), product, and temporal dimensions into spatial-temporal output matrices.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="m-cta">
+        <a href="coffee_location_report.html" class="btn-mod">Access Module →</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── CARD 3: INVENTORY ── -->
+  <div id="inventory" class="m-card cv">
+    <div class="m-bar"></div>
+    <div class="m-body">
+      <div class="m-num">MODULE 03 &nbsp;·&nbsp; INVENTORY STOCK CONTROL</div>
+      <div class="m-title">Stock Optimization &amp; Health Status</div>
+      <div class="m-file">coffee_inventory_insight.py</div>
+      <p class="m-desc">
+        An <strong>automated supply chain control room</strong> evaluating real-time stock health
+        across three stores and triggering emergency rescue protocols —
+        from Critical stock-out alerts to Flash Sales, cross-branch transfer commands,
+        and promotional bundle triggers.
+      </p>
+
+      <div class="sql-term">
+        <div class="term-topbar">
+          <div class="tdot"></div><div class="tdot"></div><div class="tdot"></div>
+          <span class="term-label">SQL Engine · Query Matrix</span>
+        </div>
+
+        <div class="sql-row">
+          <span class="sql-prompt">›</span>
+          <div class="sql-block">
+            <span class="sql-cmd">AVG() OVER (PARTITION BY store_id) — Window Functions</span>
+            <span class="sql-note">SQL Window Functions compute per-store benchmark averages for velocity &amp; frequency — each branch is scored against its own baseline, not a global one.</span>
+          </div>
+        </div>
+
+        <div class="sql-row">
+          <span class="sql-prompt">›</span>
+          <div class="sql-block">
+            <span class="sql-cmd">CASE WHEN — 4×4 ABC &amp; VF Matrix Compilation</span>
+            <span class="sql-note">Dual CASE WHEN logic inside a CTE pipeline auto-segments all stock into 16 cells: A-HH Hero Zone → D-LL Deadstock Risk — 100% in the database layer.</span>
+          </div>
+        </div>
+
+        <div class="sql-row">
+          <span class="sql-prompt">›</span>
+          <div class="sql-block">
+            <span class="sql-cmd">Live Alerts Grid — Recency vs. Velocity Thresholds</span>
+            <span class="sql-note">Tracks product stagnation time against daily velocity. Classifies incidents: 🚨 Critical · ⚡ Flash Sales · 🚚 Transfer · 🏷️ Promotion · ❌ Discontinue.</span>
+          </div>
+        </div>
+
+        <div class="sql-row">
+          <span class="sql-prompt">›</span>
+          <div class="sql-block">
+            <span class="sql-cmd">cross_store CTE — min_recency_all_stores</span>
+            <span class="sql-note">Cross-store velocity aggregation determines optimal transfer targets — routes slow inventory to the branch with the freshest recency for that SKU.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="m-cta">
+        <a href="coffee_inventory_report.html" class="btn-mod">Access Module →</a>
+      </div>
+    </div>
+  </div>
+
+</div><!-- .modules-grid -->
+
+</main>
+
+<!-- ═══ FOOTER ════════════════════════════════════════════════════ -->
+<footer id="team">
+  <div class="footer-inner">
+    <div class="footer-project">Behind the Cup — Coffee Shop Management &amp; Business Intelligence System</div>
+    <div class="footer-course">DADS 4002 &nbsp;·&nbsp; Group Project &nbsp;·&nbsp; Data Analytics &amp; Data Science [NIDA]</div>
+
+    <div class="team-grid">
+      <span class="team-member">Narintacha Kruttamongkol &nbsp;<span style="color:rgba(0,229,255,.5);font-size:.62rem">— Cross-selling Analysis</span></span>
+      <span class="team-member">Preawa Pheungthawee &nbsp;<span style="color:rgba(255,30,86,.5);font-size:.62rem">— Branch &amp; Time Matrix Control</span></span>
+      <span class="team-member">Manatsanun Innupat &nbsp;<span style="color:rgba(191,85,236,.5);font-size:.62rem">— Stock Optimization &amp; Health Status</span></span>
+    </div>
+
+    <div class="footer-tag">
+      Powered by
+      <span class="hl-c">Python CLI Client</span>
+      <span class="sep">+</span>
+      <span class="hl-v">Advanced MySQL Server Relational Engine</span>
+      <span class="sep">&nbsp;·&nbsp;</span>
+      &copy; 2026 DADS 4002 Group Project
+    </div>
+  </div>
+</footer>
+
+<script>
+const LOGS = [
+  { ts:"2026-06-01 09:12:02", act:"SYSTEM",     det:"application started · Python CLI initialized",            ok:true  },
+  { ts:"2026-06-01 09:12:05", act:"DB",         det:"MySQL connection established · database=coffee_shop",     ok:true  },
+  { ts:"2026-06-01 09:12:08", act:"ANALYSIS",   det:"insight3_product_location_fit · completed",               ok:true  },
+  { ts:"2026-06-01 09:12:14", act:"INV-M2",     det:"rows=93 · ABC/VF segmentation complete · 3 stores",       ok:true  },
+  { ts:"2026-06-01 09:12:19", act:"INV-M3",     det:"alert_rows=13 · dashboard generated → reports/",         ok:true  },
+  { ts:"2026-06-01 09:12:26", act:"CROSS_SELL", det:"basket_analysis · view_product_cleaned built",            ok:true  },
+  { ts:"2026-06-01 09:12:33", act:"CROSS_SELL", det:"MBA lift=15.82 · golden_pair=Ginger Scone+Ouro identified",ok:true  },
+  { ts:"2026-06-01 09:12:40", act:"INV-M3",     det:"🚨 CRITICAL · Store 8 (Hell's Kitchen) · Latte · rec=3d", ok:false },
+  { ts:"2026-06-01 09:12:47", act:"INV-M2",     det:"Store 8 health=CRITICAL · max_hero_rec=4d",               ok:false },
+  { ts:"2026-06-01 09:12:54", act:"ANALYSIS",   det:"insight_product_time_by_branch · peak hours mapped",      ok:true  },
+  { ts:"2026-06-01 09:13:01", act:"INV-M1",     det:"rows=310 · transaction analysis loaded",                  ok:true  },
+  { ts:"2026-06-01 09:13:08", act:"CROSS_SELL", det:"duo_action_plan · 5% bundle discount configured",        ok:true  },
+  { ts:"2026-06-01 09:13:15", act:"INVENTORY",  det:"inventory menu opened · modules 1,2,3 available",         ok:true  },
+];
+
+const logEl = document.getElementById('logTerminal');
+logEl.innerHTML = LOGS.map(e =>
+  `<div class="log-line">` +
+  `<span class="log-ts">[${e.ts}]</span> ` +
+  `<span class="log-act">[${e.act}]</span> ` +
+  `<span class="log-det">[${e.det}]</span> ` +
+  `<span class="${e.ok ? 'log-ok' : 'log-alert'}">[${e.ok ? 'SUCCESS' : 'ALERT'}]</span>` +
+  `</div>`
+).join('');
+
+logEl.scrollTop = logEl.scrollHeight;
+</script>
+
+</body>
+</html>
